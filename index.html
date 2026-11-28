@@ -30,6 +30,13 @@
     <h2>Les plats</h2>
     <div id="chips"></div>
   </section>
+  <section id="racks" hidden>
+    <div class="seg" id="casiers" aria-label="Choix du casier"></div>
+    <p id="occupancy" class="muted"></p>
+    <div id="grid"></div>
+    <div id="legend"></div>
+    <div id="unplaced"></div>
+  </section>
   <section id="cellar" hidden>
     <input id="filter" type="search" placeholder="Filtrer : nom, région, cépage…" aria-label="Filtrer la cave">
     <select id="style" aria-label="Style"></select>
@@ -37,7 +44,8 @@
     <div id="list"></div>
   </section>
 </main>
-<nav><button data-tab="search" class="on">Accorder</button><button data-tab="cellar">Ma cave</button></nav>
+<nav><button data-tab="search" class="on">Accorder</button><button data-tab="racks">Casiers</button><button data-tab="cellar">Ma cave</button></nav>
+<dialog id="sheet"><div id="sheetBody"></div><button type="button" id="close">Fermer</button></dialog>
 <script src="fflate.js"></script>
 <script src="logic.js"></script>
 <script src="app.js"></script>

@@ -34,11 +34,51 @@ function parseCellar(sheets){
     const name=[g("nom chateau domaine"),g("cuvee")].filter(Boolean);
     return{name:name[0]||g("appellation")||"Vin sans nom",cuvee:name[1]||"",appellation:g("appellation"),region:g("region"),color:g("couleur"),
       year:g("millesime"),qty:q===null?1:q,price:num(r["prix"]),from:garde?+garde[1]:null,to:garde?+garde[2]:null,peak:g("annee d apogee"),
-      style:g("style")||"À confirmer",grape:g("cepage"),place:g("emplacement"),rating:num(r["ma note 5"]),notes:g("notes"),story:g("anecdote histoire du domaine")};
+      style:g("style")||"À confirmer",grape:g("cepage"),place:g("emplacement"),rating:num(r["ma note 5"]),short:g("nom court plan"),notes:g("notes"),story:g("anecdote histoire du domaine")};
   }).filter(w=>w.qty>0&&(w.appellation||w.name!=="Vin sans nom"));
   const dishes=acc.filter(r=>r["plat"]).map(r=>({name:String(r["plat"]),keys:[r["plat"],...String(r["mots cles separes par"]||"").split(";")].filter(k=>norm(k)),
     styles:[r["1er choix"],r["2e choix"]].map(s=>String(s||"").trim()).filter(Boolean),why:String(r["raison affichee"]||"")}));
   return{wines,dishes};
+}
+
+// Emplacements : « Casier 1, rangée 6, col. 1 à 5 ; Casier 2, rangée 3, col. 4 » ou « Casier 3, rangées 1 à 4 ».
+function parsePlace(text){
+  const out=[];
+  for(const part of String(text||"").split(";")){
+    const m=norm(part).match(/casier (\d+) rangees? (\d+)(?: a (\d+))?(?: col (\d+)(?: a (\d+))?)?/); if(!m)continue;
+    const [c,r1,r2,k1,k2]=m.slice(1).map(v=>v===undefined?null:+v);
+    for(let r=r1;r<=(r2??r1)&&r<=50;r++)for(let k=k1??1;k<=(k1===null?5:k2??k1)&&k<=5;k++)out.push({c,r,k});
+  }
+  return out;
+}
+
+// Plan des casiers : la quantité fait foi, une bouteille bue libère le dernier emplacement de sa ligne.
+function layout(wines){
+  const slots=new Map(), unplaced=[], clashes=[]; let casiers=3, rows=10;
+  for(const w of wines){
+    const all=parsePlace(w.place).filter(p=>p.c>=1&&p.c<=20&&p.r>=1); let n=0;
+    for(const p of all){
+      if(n>=w.qty)break; const key=`${p.c}-${p.r}-${p.k}`;
+      if(slots.has(key)){clashes.push({key,w});continue}
+      slots.set(key,w);n++;casiers=Math.max(casiers,p.c);rows=Math.max(rows,p.r);
+    }
+    if(n<w.qty)unplaced.push({w,n:w.qty-n});
+  }
+  return{slots,unplaced,clashes,casiers,rows};
+}
+
+// Familles et couleurs reprises de l'onglet Rangement de l'Excel.
+const FAMILIES={bxl:["Bordeaux, rangées 1 et 2 (garde longue)","#8ea9db"],bxm:["Bordeaux, autres rangées","#b4c7e7"],so:["Sud-Ouest / Languedoc-Roussillon","#f4b183"],
+  rho:["Rhône","#c9c9c9"],esp:["Espagne","#ffd966"],bou:["Bourgogne","#d9a9a9"],bea:["Beaujolais","#e6b8b7"],loi:["Loire rouge","#a9d18e"],
+  bla:["Blancs","#fff2cc"],cha:["Champagne","#d9d2e9"],aut:["Autre / à confirmer","#ffffff"]};
+function family(w,row){
+  const r=norm(w.region), c=norm(w.color);
+  if(r.startsWith("champagne"))return"cha";
+  if(c==="blanc")return"bla";
+  if(r.startsWith("bordeaux"))return row<=2?"bxl":"bxm";
+  if(/^(sud ouest|languedoc|roussillon|gaillac)/.test(r))return"so";
+  for(const [k,p] of [["rho","rhone"],["esp","espagne"],["bou","bourgogne"],["bea","beaujolais"],["loi","loire"]])if(r.startsWith(p))return k;
+  return"aut";
 }
 
 // Le plat reconnu est celui dont le mot-clé le plus long figure dans la saisie ; les épices priment.
