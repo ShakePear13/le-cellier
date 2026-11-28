@@ -1,0 +1,77 @@
+// Lecture de l'Excel et choix des bouteilles (aucune dépendance au navigateur hormis DOMParser).
+const norm=s=>String(s??"").toLowerCase().replace(/œ/g,"oe").normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^a-z0-9]+/g," ").trim();
+// « pâtes » ne doit pas se confondre avec « pâté » une fois les accents retirés.
+const words=s=>norm(String(s??"").replace(/p[aâ]tes(?![\p{L}])/giu,"pasta")).split(" ").filter(Boolean).map(w=>w.length>3?w.replace(/[sx]$/,""):w);
+
+function readXlsx(buf){
+  const z=fflate.unzipSync(new Uint8Array(buf));
+  const xml=p=>new DOMParser().parseFromString(fflate.strFromU8(z[p]),"application/xml");
+  const all=(n,t)=>Array.from(n.getElementsByTagNameNS("*",t));
+  const text=n=>all(n,"t").filter(t=>t.parentNode.localName!=="rPh").map(t=>t.textContent).join("");
+  const shared=z["xl/sharedStrings.xml"]?all(xml("xl/sharedStrings.xml"),"si").map(text):[];
+  const rels={};all(xml("xl/_rels/workbook.xml.rels"),"Relationship").forEach(r=>rels[r.getAttribute("Id")]=r.getAttribute("Target"));
+  const sheets={};
+  for(const s of all(xml("xl/workbook.xml"),"sheet")){
+    const id=s.getAttribute("r:id"), t=rels[id].replace(/^\//,"").replace(/^(?!xl\/)/,"xl/");
+    const rows=all(xml(t),"row").map(row=>{const o=[];for(const c of all(row,"c")){
+      let col=0;for(const ch of c.getAttribute("r").match(/^[A-Z]+/)[0])col=col*26+ch.charCodeAt(0)-64;
+      const ty=c.getAttribute("t"), v=all(c,"v")[0]?.textContent;
+      let val=ty==="inlineStr"?text(c):v===undefined?"":ty==="s"?shared[+v]:ty==="str"?v:+v;
+      o[col-1]=val}return o});
+    const head=(rows.shift()||[]);
+    sheets[s.getAttribute("name")]=rows.map(r=>Object.fromEntries(head.map((h,i)=>[norm(h),r[i]??""])));
+  }
+  return sheets;
+}
+
+const num=v=>v===""||v==null?null:(n=>Number.isFinite(n)?n:null)(+String(v).replace(",","."));
+function parseCellar(sheets){
+  const inv=sheets["Inventaire"], acc=sheets["Accords"];
+  if(!inv||!acc)throw new Error("Onglet « Inventaire » ou « Accords » introuvable.");
+  if(!inv.length||!("style" in inv[0])||!("quantite" in inv[0]))throw new Error("Colonne « Style » ou « Quantité » introuvable.");
+  const wines=inv.map(r=>{
+    const g=k=>String(r[k]??"").trim(), q=num(r["quantite"]), garde=g("potentiel de garde").match(/(\d{4})\s*>\s*(\d{4})/);
+    const name=[g("nom chateau domaine"),g("cuvee")].filter(Boolean);
+    return{name:name[0]||g("appellation")||"Vin sans nom",cuvee:name[1]||"",appellation:g("appellation"),region:g("region"),color:g("couleur"),
+      year:g("millesime"),qty:q===null?1:q,price:num(r["prix"]),from:garde?+garde[1]:null,to:garde?+garde[2]:null,peak:g("annee d apogee"),
+      style:g("style")||"À confirmer",grape:g("cepage"),place:g("emplacement"),rating:num(r["ma note 5"]),notes:g("notes"),story:g("anecdote histoire du domaine")};
+  }).filter(w=>w.qty>0&&(w.appellation||w.name!=="Vin sans nom"));
+  const dishes=acc.filter(r=>r["plat"]).map(r=>({name:String(r["plat"]),keys:[r["plat"],...String(r["mots cles separes par"]||"").split(";")].filter(k=>norm(k)),
+    styles:[r["1er choix"],r["2e choix"]].map(s=>String(s||"").trim()).filter(Boolean),why:String(r["raison affichee"]||"")}));
+  return{wines,dishes};
+}
+
+// Le plat reconnu est celui dont le mot-clé le plus long figure dans la saisie ; les épices priment.
+function findDish(dishes,query){
+  const q=" "+words(query).join(" ")+" "; let best=null,score=0;
+  for(const d of dishes)for(const k of d.keys){
+    const w=words(k).join(" "); if(!w||!q.includes(" "+w+" "))continue;
+    const s=w.length+(norm(d.name)==="plat epice"?100:0);
+    if(s>score){best=d;score=s}
+  }
+  return best;
+}
+
+// État de garde : 0 à boire en priorité, 1 prêt, 2 inconnu, 3 trop jeune, 4 peut-être passé, 5 très ancien.
+function state(w,year){
+  if(w.to===null)return{rank:2,label:"Garde non renseignée",tone:"gray"};
+  if(w.to<year-10)return{rank:5,label:"Très ancien : à vérifier avant tout",tone:"red"};
+  if(w.to<year)return{rank:4,label:`Peut-être passé (conseillé avant fin ${w.to}) : goûte avant de servir`,tone:"red"};
+  if(w.from>year)return{rank:3,label:`Encore jeune : attendre ${w.from}`,tone:"blue"};
+  if(w.to<=year+1)return{rank:0,label:`À boire vite (avant fin ${w.to})`,tone:"orange"};
+  return{rank:1,label:`Prêt à boire (jusqu'en ${w.to})`,tone:"green"};
+}
+
+function suggest(wines,dish,year,occasion){
+  const list=wines.map(w=>({w,s:state(w,year),i:dish.styles.indexOf(w.style)})).filter(x=>x.i>=0&&x.s.rank<5);
+  const price=x=>x.w.price;
+  const occ=x=>{const p=price(x); if(!occasion)return 0; if(p===null)return 1;
+    return occasion==="simple"?(p<=20?0:2):(p>=25?0:2)};
+  const bad=x=>x.s.rank>=3?1:0; // jeune ou peut-être passé : seulement après les bouteilles prêtes
+  list.sort((a,b)=>bad(a)-bad(b)||a.i-b.i||occ(a)-occ(b)||a.s.rank-b.s.rank||(b.w.rating??-1)-(a.w.rating??-1)||
+    (occasion==="grande"?(price(b)??0)-(price(a)??0):0)||(b.w.to??0)-(a.w.to??0));
+  const picks=list.slice(0,3);
+  const alt=list.find(x=>x.i===1&&!bad(x));
+  if(alt&&picks.length===3&&!picks.some(x=>x.i===1))picks[2]=alt;
+  return picks;
+}

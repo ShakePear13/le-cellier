@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#5b1a2e">
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Le Cellier">
+<title>Le Cellier</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><h1>Le Cellier</h1><p id="count">Chargement…</p></header>
+<main>
+  <section id="search">
+    <form id="form" role="search">
+      <input id="q" type="search" placeholder="Une viande, un plat…" aria-label="Une viande ou un plat" enterkeyhint="search" autocomplete="off">
+      <button>Chercher</button>
+    </form>
+    <div class="seg" id="occ" aria-label="Occasion">
+      <button type="button" data-v="" class="on">Peu importe</button>
+      <button type="button" data-v="simple">Repas simple</button>
+      <button type="button" data-v="grande">Grande occasion</button>
+    </div>
+    <div id="results" aria-live="polite"></div>
+    <h2>Les plats</h2>
+    <div id="chips"></div>
+  </section>
+  <section id="cellar" hidden>
+    <input id="filter" type="search" placeholder="Filtrer : nom, région, cépage…" aria-label="Filtrer la cave">
+    <select id="style" aria-label="Style"></select>
+    <p id="total" class="muted"></p>
+    <div id="list"></div>
+  </section>
+</main>
+<nav><button data-tab="search" class="on">Accorder</button><button data-tab="cellar">Ma cave</button></nav>
+<script src="fflate.js"></script>
+<script src="logic.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
