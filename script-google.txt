@@ -162,9 +162,9 @@ function summary(book) {
   const col = key => { const i = COLS.map(c => c[0]).indexOf(key); const L = String.fromCharCode(65 + i); return "Inventaire!" + L + "2:" + L; };
   const q = col("qty");
   s.getRange(1, 1).setValue("Synthèse de la cave").setFontWeight("bold");
-  [["Bouteilles", "=SUM(" + q + ")"], ["Valeur connue (€)", "=SUMPRODUCT(" + q + "," + col("price") + ")"],
-   ["Bouteilles sans prix", "=SUMIFS(" + q + "," + col("price") + ",\"\")"]]
-   .concat(["Rouge","Blanc","Rosé","Effervescent","À confirmer"].map(c => [c, "=SUMIF(" + col("color") + ",\"" + c + "\"," + q + ")"]))
+  [["Bouteilles", "=SUM(" + q + ")"], ["Valeur connue (€)", "=SUMPRODUCT(" + q + ";" + col("price") + ")"],
+   ["Bouteilles sans prix", "=SUMIFS(" + q + ";" + col("price") + ";\"\")"]]
+   .concat(["Rouge","Blanc","Rosé","Effervescent","À confirmer"].map(c => [c, "=SUMIF(" + col("color") + ";\"" + c + "\";" + q + ")"]))
    .forEach((r, i) => { s.getRange(i + 2, 1).setValue(r[0]); s.getRange(i + 2, 2).setFormula(r[1]); });
 }
 function racks(book, wines) {
