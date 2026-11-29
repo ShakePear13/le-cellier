@@ -1,5 +1,5 @@
-const C="cellier-v4", OCR="cellier-ocr-1";
-const F=["./","index.html","logic.js","journal.js","etiquette.js","ajout.js","mouvements.json","app.js","style.css","fflate.js","manifest.webmanifest","cellier.xlsx","icon-180.png","icon-192.png","icon-512.png"];
+const C="cellier-v5", OCR="cellier-ocr-1";
+const F=["./","index.html","logic.js","journal.js","etiquette.js","ajout.js","recettes.js","fiche.js","script-google.gs","app.js","style.css","fflate.js","manifest.webmanifest","cellier.xlsx","icon-180.png","icon-192.png","icon-512.png"];
 self.addEventListener("install",e=>e.waitUntil(caches.open(C).then(c=>c.addAll(F.map(u=>new Request(u,{cache:"reload"})))).then(()=>self.skipWaiting())));
 self.addEventListener("activate",e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n!==C&&n!==OCR).map(n=>caches.delete(n)))).then(()=>self.clients.claim())));
 // Réseau d'abord (cave à jour), copie locale si pas d'internet.

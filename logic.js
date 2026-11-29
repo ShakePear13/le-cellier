@@ -35,12 +35,11 @@ function parseCellar(sheets){
     const qty=q===null?1:q;
     return{id:g("id")||"r"+index,slots:parsePlace(g("emplacement")).slice(0,Math.max(0,qty)).map(p=>`${p.c}-${p.r}-${p.k}`),name:name[0]||g("appellation")||"Vin sans nom",cuvee:name[1]||"",appellation:g("appellation"),region:g("region"),color:g("couleur"),
       year:g("millesime"),qty,price:num(r["prix"]),from:garde?+garde[1]:null,to:garde?+garde[2]:null,peak:g("annee d apogee"),
-      style:g("style")||"À confirmer",grape:g("cepage"),place:g("emplacement"),rating:num(r["ma note 5"]),short:g("nom court plan"),notes:g("notes"),story:g("anecdote histoire du domaine")};
+      style:g("style")||"À confirmer",grape:g("cepage"),place:g("emplacement"),rating:num(r["ma note 5"]),short:g("nom court plan"),notes:g("notes"),pairings:g("accords"),story:g("anecdote histoire du domaine")};
   }).filter(w=>w.qty>0&&(w.appellation||w.name!=="Vin sans nom"));
   const dishes=acc.filter(r=>r["plat"]).map(r=>({name:String(r["plat"]),keys:[r["plat"],...String(r["mots cles separes par"]||"").split(";")].filter(k=>norm(k)),
     styles:[r["1er choix"],r["2e choix"]].map(s=>String(s||"").trim()).filter(Boolean),why:String(r["raison affichee"]||"")}));
-  const integrated=new Set((sheets["Mouvements"]||[]).map(r=>String(r["id"]||"")).filter(Boolean));
-  return{wines,dishes,integrated};
+  return{wines,dishes};
 }
 
 // Emplacements : « Casier 1, rangée 6, col. 1 à 5 ; Casier 2, rangée 3, col. 4 » ou « Casier 3, rangées 1 à 4 ».
@@ -120,12 +119,14 @@ function state(w,year){
 }
 
 function suggest(wines,dish,year,occasion){
-  const list=wines.map(w=>({w,s:state(w,year),i:dish.styles.indexOf(w.style)})).filter(x=>x.i>=0&&x.s.rank<5);
+  const keys=[dish.name,...dish.keys].map(k=>words(k).join(" "));
+  const noted=w=>String(w.pairings||"").split(";").some(p=>{const t=words(p).join(" ");return t&&keys.includes(t)});
+  const list=wines.map(w=>{const n=noted(w);return{w,s:state(w,year),noted:n,i:n?0:dish.styles.indexOf(w.style)}}).filter(x=>x.i>=0&&x.s.rank<5);
   const price=x=>x.w.price;
   const occ=x=>{const p=price(x); if(!occasion)return 0; if(p===null)return 1;
     return occasion==="simple"?(p<=20?0:2):(p>=25?0:2)};
   const bad=x=>x.s.rank>=3?1:0; // jeune ou peut-être passé : seulement après les bouteilles prêtes
-  list.sort((a,b)=>bad(a)-bad(b)||a.i-b.i||occ(a)-occ(b)||a.s.rank-b.s.rank||(b.w.rating??-1)-(a.w.rating??-1)||
+  list.sort((a,b)=>bad(a)-bad(b)||a.i-b.i||b.noted-a.noted||occ(a)-occ(b)||a.s.rank-b.s.rank||(b.w.rating??-1)-(a.w.rating??-1)||
     (occasion==="grande"?(price(b)??0)-(price(a)??0):0)||(b.w.to??0)-(a.w.to??0));
   const picks=list.slice(0,3);
   const alt=list.find(x=>x.i===1&&!bad(x));

@@ -25,14 +25,15 @@ async function prepare(file){
   x.putImageData(d,0,0);return c;
 }
 
-const FIELDS=["name","cuvee","appellation","region","color","year","style","grape","qty","price","rating","from","to","notes"];
+buildFields($("#addFields"),"f_");buildFields($("#e_fields"),"e_");
+const FIELDS=FIELD_LIST.map(f=>f[0]);
 const field=n=>$("#f_"+n);
 let restock=null;
 function resetForm(){
-  FIELDS.forEach(n=>field(n).value=n==="qty"?"1":"");restock=null;$("#plan").replaceChildren();$("#same").replaceChildren();
+  FIELDS.forEach(n=>field(n).value=n==="qty"?"1":"");restock=null;$("#addSugg").replaceChildren();$("#plan").replaceChildren();$("#same").replaceChildren();
 }
 function fill(v){for(const n of FIELDS)if(v[n]!==undefined&&v[n]!==null&&v[n]!==""){const e=field(n);if(e.tagName==="SELECT"&&![...e.options].some(o=>o.value===String(v[n])))e.add(new Option(v[n],v[n]));e.value=v[n]}markEmpty()}
-function markEmpty(){FIELDS.forEach(n=>field(n).classList.toggle("todo",!field(n).value&&["name","appellation","region","color","year","style"].includes(n)))}
+function markEmpty(){if(!restock)suggestions("f_",$("#addSugg"));else $("#addSugg").replaceChildren();FIELDS.forEach(n=>field(n).classList.toggle("todo",!field(n).value&&["name","appellation","region","color","year","style"].includes(n)))}
 // Bouteilles de la cave qui ressemblent à ce qui a été lu.
 function suggestSame(text){
   const t=" "+norm(text)+" ", skip=new Set("chateau domaine cuvee grand vin vins les des cave vignoble vignobles famille maison appellation controlee bordeaux bourgogne".split(" "));
@@ -43,7 +44,7 @@ function suggestSame(text){
   box.append(el("p","muted","Déjà dans ta cave ? Touche la bouteille si c'est la même."));
   for(const {w} of found){
     const b=el("button","chip",[w.name,w.cuvee,w.year].filter(Boolean).join(" · "));b.type="button";
-    b.onclick=()=>{resetForm();fill({...w,qty:1});restock=w.id;FIELDS.forEach(n=>field(n).disabled=n!=="qty");box.replaceChildren(el("p","msg",`Ajout d'exemplaires de ${w.name} ${w.year}. Indique la quantité.`));
+    b.onclick=()=>{resetForm();fill({...w,qty:1});restock=w.id;$("#addSugg").replaceChildren();FIELDS.forEach(n=>field(n).disabled=n!=="qty");box.replaceChildren(el("p","msg",`Ajout d'exemplaires de ${w.name} ${w.year}. Indique la quantité.`));
       const c=el("button","link","Non, c'est une autre bouteille");c.type="button";c.onclick=()=>{lock(false);resetForm();markEmpty()};box.append(c)};
     box.append(b);
   }
@@ -70,16 +71,12 @@ async function readPhotos(files){
 }
 
 function formWine(){
-  const v=Object.fromEntries(FIELDS.map(n=>[n,field(n).value.trim()]));
-  const num=s=>s===""?null:(n=>Number.isFinite(n)&&n>=0?n:null)(+s.replace(",","."));
-  return{qty:Math.round(num(v.qty)||0),wine:{id:"n"+newId(),name:v.name,cuvee:v.cuvee,appellation:v.appellation,region:v.region,color:v.color||"À confirmer",year:v.year,
-    style:v.style||"À confirmer",grape:v.grape,price:num(v.price),rating:num(v.rating),from:num(v.from),to:num(v.to),peak:"",notes:v.notes,story:"",short:""}};
+  const {values,problem}=readValues("f_"), {qty,...v}=values;
+  return{qty:Math.round(qty||0),problem,wine:{...v,id:"n"+newId(),color:v.color||"À confirmer",style:v.style||"À confirmer"}};
 }
-const where=k=>{const [c,r,n]=k.split("-");return `Casier ${c}, rangée ${r}, col. ${n}`};
 function showPlan(){
-  const {qty,wine}=formWine(), box=$("#plan");box.replaceChildren();
-  const problem=!restock&&!wine.name&&!wine.appellation?"Indique au moins le nom ou l'appellation.":qty<1||qty>60?"Indique une quantité entre 1 et 60.":
-    (wine.from===null)!==(wine.to===null)||wine.from>wine.to?"Pour la garde, remplis les deux années, dans l'ordre (ou aucune).":"";
+  const {qty,wine,problem:wrong}=formWine(), box=$("#plan");box.replaceChildren();
+  const problem=!restock&&!wine.name&&!wine.appellation?"Indique au moins le nom ou l'appellation.":qty<1||qty>60?"Indique une quantité entre 1 et 60.":restock?"":wrong;
   if(problem){box.append(el("p","msg",problem));return}
   if(!wine.name)wine.name=wine.appellation;
   const target=restock?data.wines.find(w=>w.id===restock):wine, plan=planPlacement(data.wines,target,qty);

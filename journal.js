@@ -1,76 +1,98 @@
-// Journal des mouvements (bue, ajout, déplacement) : appliqué par-dessus l'Excel, partagé via GitHub si un jeton est saisi.
-const REPO="ShakePear13/le-cellier", API=`https://api.github.com/repos/${REPO}/contents/mouvements.json`;
+// Mouvements (bue, ajout, déplacement, modification) : gardés sur l'appareil puis envoyés à la feuille Google.
 const store={
   mem:{},
   get(k){try{return localStorage.getItem(k)??this.mem[k]??null}catch{return this.mem[k]??null}},
   set(k,v){this.mem[k]=v;try{localStorage.setItem(k,v);return true}catch{return false}},
   del(k){delete this.mem[k];try{localStorage.removeItem(k)}catch{}}
 };
-const localOps=()=>{try{return JSON.parse(store.get("cellier-journal"))||{}}catch{return{}}};
-const saveOps=o=>store.set("cellier-journal",JSON.stringify(o));
-const token=()=>store.get("cellier-token")||"";
+const read=(k,d)=>{try{return JSON.parse(store.get(k))??d}catch{return d}};
+const write=(k,v)=>store.set(k,JSON.stringify(v));
+const localOps=()=>read("cellier-journal",{});
+const saveOps=o=>write("cellier-journal",o);
+const link=()=>read("cellier-lien",null);
+const cache=()=>read("cellier-cache",null);
 const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const ordered=ops=>Object.values(ops).sort((a,b)=>a.at-b.at||a.id.localeCompare(b.id));
 
+function history(){
+  let h=read("cellier-history",null);
+  if(h)return h;
+  // Reprise des gestes enregistrés par la version précédente.
+  h=[];const list=ordered(localOps()), off=new Set(list.filter(o=>o.type==="cancel").map(o=>o.target));
+  for(const o of list){if(o.type==="cancel")continue;let b=h.find(x=>x.batch===o.batch);if(!b)h.push(b={batch:o.batch,label:o.label,at:o.at,ops:[],undone:off.has(o.batch)});b.ops.push(o)}
+  write("cellier-history",h);return h;
+}
 // Enregistre un geste (plusieurs opérations liées partagent le même lot, annulable d'un coup).
 function record(list,label){
-  const ops=localOps(), batch=newId(), now=Date.now();
-  list.forEach((o,i)=>{const id=batch+"-"+i;ops[id]={...o,id,batch,label,at:now+i,pending:true}});
-  saveOps(ops);return batch;
+  const h=history(), ops=localOps(), batch=newId(), now=Date.now();
+  const made=list.map((o,i)=>({...o,id:batch+"-"+i,batch,label,at:now+i}));
+  made.forEach(o=>ops[o.id]=o);saveOps(ops);
+  if(made[0].type==="cancel"){const b=h.find(x=>x.batch===made[0].target);if(b)b.undone=true}
+  else h.push({batch,label,at:now,ops:made,undone:false});
+  write("cellier-history",h.slice(-40));return batch;
 }
-function mergeRemote(remote){
-  const ops=localOps();
-  for(const o of remote)if(o&&o.id)ops[o.id]={...o,pending:false};
-  saveOps(ops);
-}
-function forget(integrated){const ops=localOps();let n=0;for(const id of Object.keys(ops))if(integrated.has(id)){delete ops[id];n++}if(n)saveOps(ops)}
 
-function applyOps(wines,ops){
-  const list=Object.values(ops).sort((a,b)=>a.at-b.at||a.id.localeCompare(b.id));
-  const cancelled=new Set(list.filter(o=>o.type==="cancel").map(o=>o.target));
-  const all=wines.map(w=>({...w,slots:[...w.slots]})), find=id=>all.find(w=>w.id===id);
-  for(const o of list){
-    if(o.type==="cancel"||cancelled.has(o.batch))continue;
-    if(o.type==="add"){if(!find(o.wine.id))all.push({...o.wine,qty:o.qty,slots:[...o.slots]});continue}
-    const w=find(o.wine); if(!w)continue;
-    if(o.type==="more"){w.qty+=o.qty;w.slots.push(...o.slots)}
-    else if(o.type==="drink"&&w.qty>0){
-      if(o.slot){const i=w.slots.indexOf(o.slot);if(i<0)continue;w.slots.splice(i,1)}
-      else if(w.qty<=w.slots.length)w.slots.pop();
-      w.qty--;
-    }else if(o.type==="move"){const i=w.slots.indexOf(o.from);if(i>=0)w.slots[i]=o.to}
+// Mêmes règles que le script Google.
+function applyOne(map,op){
+  if(op.type==="add"){if(map.has(op.wine.id))return false;map.set(op.wine.id,{...op.wine,qty:op.qty,slots:[...op.slots]});return true}
+  const w=map.get(op.wine);if(!w)return false;
+  if(op.type==="more"){w.qty+=op.qty;w.slots=w.slots.concat(op.slots);return true}
+  if(op.type==="drink"){
+    if(w.qty<=0)return false;
+    if(op.slot){const i=w.slots.indexOf(op.slot);if(i<0)return false;w.slots.splice(i,1);op.freed=op.slot}
+    else if(w.qty<=w.slots.length)op.freed=w.slots.pop();
+    w.qty--;return true;
   }
-  return all.filter(w=>w.qty>0).map(w=>({...w,place:describePlaces(w.slots).map(p=>p.text).join(" ; ")}));
+  if(op.type==="move"){const i=w.slots.indexOf(op.from);if(i<0)return false;w.slots[i]=op.to;return true}
+  if(op.type==="edit"){Object.assign(w,op.set,op.set.slots?{slots:[...op.set.slots]}:{});return true}
+  return false;
+}
+function revertOne(map,op){
+  if(op.type==="add"){map.delete(op.wine.id);return}
+  const w=map.get(op.wine);if(!w)return;
+  if(op.type==="more"){w.qty=Math.max(0,w.qty-op.qty);w.slots=w.slots.filter(s=>!op.slots.includes(s))}
+  else if(op.type==="drink"){w.qty++;if(op.freed&&!w.slots.includes(op.freed))w.slots.push(op.freed)}
+  else if(op.type==="move"){const i=w.slots.indexOf(op.to);if(i>=0)w.slots[i]=op.from}
+  else if(op.type==="edit")Object.assign(w,op.prev,op.prev.slots?{slots:[...op.prev.slots]}:{});
+}
+// Cave de départ + gestes pas encore reçus par la feuille.
+function applyOps(wines,ops){
+  const map=new Map(wines.map(w=>[w.id,{...w,slots:[...w.slots]}])), done=new Map();
+  for(const o of ordered(ops)){
+    if(o.type==="cancel"){
+      // Geste en attente : on annule ce qui a été appliqué ; déjà envoyé : on s'appuie sur l'historique.
+      const list=done.get(o.target)||(history().find(b=>b.batch===o.target)?.ops||[]).filter(x=>!ops[x.id]);
+      [...list].reverse().forEach(x=>revertOne(map,x));done.delete(o.target);continue;
+    }
+    const copy={...o};if(applyOne(map,copy)){if(!done.has(o.batch))done.set(o.batch,[]);done.get(o.batch).push(copy)}
+  }
+  return [...map.values()].filter(w=>w.qty>0).map(w=>({...w,place:describePlaces(w.slots).map(p=>p.text).join(" ; ")}));
 }
 
-const b64=s=>btoa(String.fromCharCode(...new TextEncoder().encode(s)));
-const unb64=s=>new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g,"")),c=>c.charCodeAt(0)));
-async function gh(url,opt={}){
-  return fetch(url,{...opt,cache:"no-store",headers:{Accept:"application/vnd.github+json",Authorization:"Bearer "+token(),...(opt.headers||{})}});
+async function call(l,body){
+  const ctl=new AbortController(), t=setTimeout(()=>ctl.abort(),45000);
+  try{
+    const r=await fetch(l.url,{method:"POST",body:JSON.stringify({code:l.code,...body}),signal:ctl.signal,cache:"no-store"});
+    if(!r.ok)return{ok:false,error:"adresse"};
+    try{return await r.json()}catch{return{ok:false,error:"adresse"}}
+  }finally{clearTimeout(t)}
 }
 let running=null;
-function sync(){return running||(running=doSync().finally(()=>running=null))}
-async function doSync(){
-  if(!token()){
-    try{const r=await fetch("mouvements.json",{cache:"no-cache"});if(r.ok)mergeRemote((await r.json()).ops||[])}catch{}
-    return{state:"local"};
-  }
+function sync(initial){return running||(running=doSync(initial).finally(()=>running=null))}
+async function doSync(initial){
+  const l=link();if(!l)return{state:"local"};
   try{
-    for(let essai=0;essai<3;essai++){
-      const r=await gh(API+"?ref=main");
-      if(r.status===401||r.status===403)return{state:"refused"};
-      if(!r.ok&&r.status!==404)return{state:"error"};
-      const file=r.ok?await r.json():null;
-      const remote=file?JSON.parse(unb64(file.content)).ops||[]:[];
-      const known=new Set(remote.map(o=>o.id));
-      mergeRemote(remote);
-      const waiting=Object.values(localOps()).filter(o=>o.pending&&!known.has(o.id));
-      if(!waiting.length)return{state:"ok"};
-      const ops=[...remote,...waiting.map(({pending,...o})=>o)];
-      const put=await gh(API,{method:"PUT",body:JSON.stringify({message:"Mouvement de cave : "+waiting[waiting.length-1].label,branch:"main",sha:file?.sha,content:b64(JSON.stringify({ops},null,1))})});
-      if(put.ok){mergeRemote(ops);return{state:"ok"}}
-      if(put.status===401||put.status===403||put.status===404)return{state:"refused"};
-      if(put.status!==409&&put.status!==422)return{state:"error"};
+    for(let pass=0;pass<5;pass++){
+      const sent=ordered(localOps());
+      let res=await call(l,{ops:sent});
+      if(res.ok&&res.empty)res=await call(l,{ops:sent,init:initial});
+      if(!res.ok)return{state:res.error||"script"};
+      if(!res.wines)return{state:"script"};
+      if(link()?.url!==l.url)return{state:"local"};
+      write("cellier-cache",{wines:res.wines,url:res.url});
+      const ops=localOps();sent.forEach(o=>delete ops[o.id]);saveOps(ops);
+      if(!Object.keys(ops).length)break;
     }
-    return{state:"error"};
+    return{state:"ok"};
   }catch{return{state:"offline"}}
 }

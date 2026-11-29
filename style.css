@@ -49,3 +49,10 @@ header{position:relative}#gear{position:absolute;right:10px;top:calc(12px + env(
 #toast button{background:none;border:0;color:#ffb7c9;font-weight:700;padding:8px}
 #history{padding:0;list-style:none}#history li{display:flex;justify-content:space-between;gap:10px;align-items:center;border-bottom:1px solid var(--line);font-size:.88rem;padding:4px 0}
 nav button{padding-left:2px;padding-right:2px;font-size:.92rem}
+.act{display:flex;flex-wrap:wrap;gap:8px}.act .primary{flex:1 1 100%}.act .second{flex:1}
+.second{background:#fff;border:1px solid var(--wine);color:var(--wine);border-radius:12px;padding:11px 14px;font-weight:600}
+#recipes .second{display:block;width:100%;margin:6px 0 10px}.recipe{padding:0 14px 12px}.recipe a{display:inline-block;padding:6px 0}
+#addSugg .chip,#e_sugg .chip{display:block;width:100%;text-align:left;margin-bottom:8px;white-space:normal}
+#e_form label,#addForm label{display:block;font-size:.8rem;color:var(--mut);margin-bottom:2px}#e_form label input,#e_form label select{display:block;width:100%;margin:3px 0 8px;color:var(--ink);font-size:1rem}
+#linkForm input{display:block;width:100%;margin-bottom:8px}#linked a{display:block;padding:9px 0;font-weight:600}
+dialog{max-height:88vh;overflow:auto}

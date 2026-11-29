@@ -5,17 +5,17 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#5b1a2e">
 <meta name="robots" content="noindex">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self' https://api.github.com data: blob:; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self' https://script.google.com https://script.googleusercontent.com data: blob:; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Le Cellier">
-<title>Le Cellier</title>
+<meta name="apple-mobile-web-app-title" content="La Cave">
+<title>La Cave</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header><button type="button" id="gear" aria-label="Réglages">⚙︎</button><h1>Le Cellier</h1><p id="count">Chargement…</p></header>
+<header><button type="button" id="gear" aria-label="Réglages">⚙︎</button><h1>La Cave</h1><p id="count">Chargement…</p></header>
 <main>
   <section id="search">
     <form id="form" role="search">
@@ -49,8 +49,8 @@
     <p id="ocrStatus" class="reason" aria-live="polite"></p>
     <form id="addForm" hidden novalidate>
       <div id="same"></div>
-      <label>Nom, château ou domaine<input id="f_name" autocomplete="off" ></label><label>Cuvée<input id="f_cuvee" autocomplete="off" ></label><label>Appellation<input id="f_appellation" autocomplete="off" list="appList"></label><label>Région<select id="f_region"><option value="">À compléter</option><option>Bordeaux</option><option>Bourgogne</option><option>Beaujolais</option><option>Rhône</option><option>Loire</option><option>Languedoc</option><option>Roussillon</option><option>Sud-Ouest</option><option>Champagne</option><option>Alsace</option><option>Provence</option><option>Espagne</option><option>Autre</option></select></label><label>Couleur<select id="f_color"><option value="">À compléter</option><option>Rouge</option><option>Blanc</option><option>Rosé</option><option>Effervescent</option></select></label><label>Millésime<input id="f_year" autocomplete="off" inputmode="numeric"></label><label>Style (sert aux accords)<select id="f_style"><option value="">À compléter</option><option>Rouge léger</option><option>Rouge moyen</option><option>Rouge puissant</option><option>Blanc sec</option><option>Effervescent</option><option>À confirmer</option></select></label><label>Cépage<input id="f_grape" autocomplete="off" ></label><label>Quantité<input id="f_qty" autocomplete="off" inputmode="numeric"></label><label>Prix (€)<input id="f_price" autocomplete="off" inputmode="decimal"></label><label>Ma note (/5)<input id="f_rating" autocomplete="off" inputmode="decimal"></label><label>Garde : à partir de<input id="f_from" autocomplete="off" inputmode="numeric"></label><label>Garde : jusqu'à<input id="f_to" autocomplete="off" inputmode="numeric"></label><label>Remarques<input id="f_notes" autocomplete="off" ></label>
-      <datalist id="appList"></datalist>
+      <div id="addFields"></div>
+      <div id="addSugg"></div>
       <details id="rawBox" hidden><summary class="muted">Voir le texte lu</summary><pre id="raw"></pre></details>
       <button class="primary" id="propose">Proposer un rangement</button>
       <div id="plan"></div>
@@ -66,13 +66,41 @@
 <nav><button data-tab="search" class="on">Accorder</button><button data-tab="racks">Casiers</button><button data-tab="add">Ajouter</button><button data-tab="cellar">Ma cave</button></nav>
 <dialog id="sheet"><div id="sheetBody"></div><button type="button" id="close">Fermer</button></dialog>
 <div id="toast" role="status" hidden></div>
+<dialog id="edit"><form id="e_form" novalidate>
+  <h2>Modifier la bouteille</h2>
+  <div id="e_fields"></div>
+  <div id="e_sugg"></div>
+  <div id="e_slots"></div>
+  <p id="e_msg" class="reason" aria-live="polite"></p>
+  <button class="primary">Enregistrer</button>
+  <button type="button" id="e_cancel" class="link">Fermer sans enregistrer</button>
+</form></dialog>
+<dialog id="recipes"><div id="recipeBody"></div><button type="button" id="moreRecipes" class="second">D'autres idées</button><button type="button" id="closeRecipes" class="primary">Fermer</button></dialog>
+<datalist id="appList"></datalist>
 <dialog id="settings">
-  <h2>Partage entre appareils</h2>
-  <p id="syncText"></p>
-  <input id="token" type="password" placeholder="Coller le jeton GitHub" autocomplete="off" aria-label="Jeton GitHub">
-  <button type="button" id="saveToken" class="primary">Activer le partage</button>
-  <button type="button" id="forgetToken" class="link">Retirer le jeton de cet appareil</button>
-  <p class="muted">Jeton « fine-grained », limité au dépôt le-cellier, permission Contents en lecture et écriture. Il reste sur cet appareil.</p>
+  <h2>Ma feuille Google</h2>
+  <p id="syncText" aria-live="polite"></p>
+  <div id="linkForm">
+    <input id="linkUrl" type="url" placeholder="Lien du script (…/exec)" autocomplete="off" aria-label="Lien du script">
+    <input id="linkCode" type="password" placeholder="Ton code" autocomplete="off" aria-label="Code choisi dans le script">
+    <button type="button" id="connect" class="primary">Relier cet appareil</button>
+    <details><summary class="muted">Première installation (une seule fois, sur le PC)</summary>
+      <ol class="muted">
+        <li>Dans Google Drive, créer une feuille Google Sheets vide nommée « La Cave ».</li>
+        <li>Ouvrir Extensions &gt; Apps Script, effacer le contenu et coller le script.</li>
+        <li>Remplacer CHANGE-MOI par un code d'au moins 8 caractères, puis enregistrer.</li>
+        <li>Déployer &gt; Nouveau déploiement &gt; Application Web. Exécuter en tant que : Moi. Qui a accès : Tout le monde. Autoriser.</li>
+        <li>Copier le lien qui finit par /exec, puis le coller ici avec le code, sur chaque appareil.</li>
+      </ol>
+      <button type="button" id="copyScript" class="second">Copier le script</button>
+      <a href="script-google.gs" target="_blank" rel="noopener">Voir le script</a>
+    </details>
+  </div>
+  <div id="linked">
+    <a id="openSheet" target="_blank" rel="noopener noreferrer">Ouvrir ma feuille</a>
+    <a id="getXlsx" target="_blank" rel="noopener noreferrer">Télécharger en Excel</a>
+    <button type="button" id="unlink" class="link">Retirer la liaison de cet appareil</button>
+  </div>
   <h2>Derniers mouvements</h2>
   <ul id="history"></ul>
   <button type="button" id="closeSettings" class="primary">Fermer</button>
@@ -81,6 +109,8 @@
 <script src="logic.js"></script>
 <script src="journal.js"></script>
 <script src="etiquette.js"></script>
+<script src="recettes.js"></script>
+<script src="fiche.js"></script>
 <script src="app.js"></script>
 <script src="ajout.js"></script>
 </body>

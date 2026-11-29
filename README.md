@@ -1,7 +1,7 @@
-# Le Cellier
-Application web installable : une viande ou un plat, et les bouteilles de la cave à privilégier.
+# La Cave
 
-- `cellier.xlsx` : la cave (onglet `Inventaire`) et les accords (onglet `Accords`). L'application le lit directement.
-- Accords volontairement généraux, par style de vin.
-- `mouvements.json` : bouteilles bues, ajoutées ou déplacées depuis l'application, par-dessus l'Excel. Pour les intégrer : `python3 -I outils/consolider.py .` puis envoyer les deux fichiers.
+Application web installable pour consulter et tenir à jour une cave à vin : accords, plan des casiers, ajout par photo, fiches modifiables, recettes.
+
+- `cellier.xlsx` : liste d'origine et accords (onglet « Accords »). Une fois l'application reliée, l'inventaire de référence est la feuille Google.
+- `script-google.gs` : script à coller dans la feuille Google (voir Réglages dans l'application).
 - Bibliothèques incluses : fflate (MIT) et Tesseract.js (Apache 2.0, dossier `ocr`).

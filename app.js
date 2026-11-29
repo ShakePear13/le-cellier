@@ -14,10 +14,13 @@ function card(w,why,rankLabel,slot){
   sum.append(el("span","tag "+s.tone,s.label));
   sum.append(el("span","place",(w.place||"Emplacement non renseigné")+" · "+w.qty+" bt"));
   const dl=el("dl");
-  [["Prix",w.price===null?"Non renseigné":euro(w.price)],["Ma note",w.rating===null?"":w.rating.toLocaleString("fr-FR")+" / 5"],["Couleur",w.color],["Région",w.region],["Cépage",w.grape],["Apogée",w.peak],["Remarques",w.notes],["Histoire",w.story]]
+  [["Prix",w.price===null?"Non renseigné":euro(w.price)],["Ma note",w.rating===null?"":w.rating.toLocaleString("fr-FR")+" / 5"],["Couleur",w.color],["Région",w.region],["Cépage",w.grape],["Accords",w.pairings],["Apogée",w.peak],["Remarques",w.notes],["Histoire",w.story]]
     .forEach(([k,v])=>{if(v){dl.append(el("dt",null,k),el("dd",null,v))}});
   const act=el("div","act"), drink=el("button","primary","Bouteille bue");drink.type="button";
-  drink.onclick=e=>{e.stopPropagation();drinkOne(w,slot)};act.append(drink);
+  drink.onclick=e=>{e.stopPropagation();drinkOne(w,slot)};
+  const edit=el("button","second","Modifier");edit.type="button";edit.onclick=()=>openEdit(w);
+  const cook=el("button","second","3 recettes");cook.type="button";cook.onclick=()=>openRecipes(w);
+  act.append(drink,edit,cook);
   d.append(sum,act,dl);return d;
 }
 
@@ -40,29 +43,43 @@ function toast(text,batch){
 function changed(message,batch){render();toast(message,batch);refresh()}
 
 let syncState="local";
+const PROBLEMS={code:"Code refusé : il doit être identique à celui du script.",config:"Dans le script, remplace CHANGE-MOI par ton code (8 caractères au moins), puis redéploie.",
+  adresse:"Adresse refusée : vérifie le lien (il finit par /exec) et l'accès « Tout le monde ».",script:"Le script a rencontré une erreur.",offline:"Pas de connexion à la feuille : l'envoi reprendra plus tard.",demande:"Le script a rencontré une erreur."};
 function renderStatus(){
   if(!data)return;
-  const waiting=Object.values(localOps()).filter(o=>o.pending).length;
+  const waiting=Object.keys(localOps()).length;
   let t=data.wines.reduce((n,w)=>n+w.qty,0)+" bouteilles"+(navigator.onLine?"":" · hors ligne");
-  if(syncState==="refused")t+=" · jeton refusé (voir Réglages)";
-  else if(waiting&&token())t+=` · ${waiting} à envoyer`;
-  else if(waiting)t+=" · changements sur cet appareil seulement";
+  if(link()){
+    if(["code","config","adresse","script"].includes(syncState))t+=" · liaison à vérifier (Réglages)";
+    else if(waiting)t+=` · ${waiting} à envoyer`;
+    else if(syncState==="ok")t+=" · à jour";
+  }else if(waiting)t+=" · changements sur cet appareil seulement";
   $("#count").textContent=t;
 }
 function renderSettings(){
-  $("#syncText").textContent=!token()?"Partage désactivé : les changements restent sur cet appareil.":
-    syncState==="ok"?"Partage actif et à jour.":syncState==="refused"?"Jeton refusé : vérifie qu'il autorise l'écriture (Contents) sur le-cellier.":syncState==="offline"?"Pas de connexion : l'envoi reprendra plus tard.":syncState==="error"?"Envoi impossible pour le moment.":"Partage activé.";
-  $("#forgetToken").hidden=!token();
-  const all=Object.values(localOps()), cancelled=new Set(all.filter(o=>o.type==="cancel").map(o=>o.target)), batches=new Map();
-  all.filter(o=>o.type!=="cancel").forEach(o=>batches.set(o.batch,o));
-  const items=[...batches.values()].sort((a,b)=>b.at-a.at).slice(0,20).map(o=>{
-    const li=el("li");li.append(el("span",null,`${new Date(o.at).toLocaleDateString("fr-FR")} · ${o.label}${cancelled.has(o.batch)?" (annulé)":""}`));
-    if(!cancelled.has(o.batch)){const b=el("button","link","Annuler");b.type="button";b.onclick=()=>{undo(o.batch,o.label);renderSettings()};li.append(b)}
+  const l=link(), c=cache();
+  $("#syncText").textContent=!l?"Non relié : les changements restent sur cet appareil.":syncState==="ok"?"Relié à ta feuille Google, à jour.":PROBLEMS[syncState]||"Liaison en cours…";
+  $("#linkForm").hidden=!!l&&!["code","config","adresse"].includes(syncState);
+  $("#linked").hidden=!l;
+  const url=l&&/^https:\/\/docs\.google\.com\//.test(c?.url||"")?c.url:"";
+  $("#openSheet").hidden=$("#getXlsx").hidden=!url;
+  if(url){$("#openSheet").href=url;$("#getXlsx").href=url.replace(/\/(edit.*)?$/,"")+"/export?format=xlsx"}
+  const items=history().slice(-20).reverse().map(b=>{
+    const li=el("li");li.append(el("span",null,`${new Date(b.at).toLocaleDateString("fr-FR")} · ${b.label}${b.undone?" (annulé)":""}`));
+    if(!b.undone){const u=el("button","link","Annuler");u.type="button";u.onclick=()=>{undo(b.batch,b.label);renderSettings()};li.append(u)}
     return li;
   });
   $("#history").replaceChildren(...(items.length?items:[el("li","muted","Aucun mouvement récent.")]));
 }
-async function refresh(){syncState=(await sync()).state;render();if($("#settings").open)renderSettings()}
+async function refresh(){
+  if(!base)return;
+  const before=Object.keys(localOps()).join()+store.get("cellier-cache");
+  syncState=(await sync(base.wines)).state;
+  if(Object.keys(localOps()).join()+store.get("cellier-cache")!==before)render();else renderStatus();
+  if($("#settings").open)renderSettings();
+  // Un geste fait pendant l'envoi part à son tour.
+  if(syncState==="ok"&&Object.keys(localOps()).length)return refresh();
+}
 
 function show(dish){
   current=dish; const r=$("#results"); r.replaceChildren();
@@ -72,7 +89,7 @@ function show(dish){
   if(!picks.length){r.append(el("p","msg","Aucune bouteille de la cave n'est conseillée pour ce plat."));return}
   const labels=["Le meilleur choix","Autre possibilité","Autre possibilité"];
   picks.forEach((x,i)=>{
-    const why=(x.i===0?"Style idéal : ":"Style qui convient aussi : ")+x.w.style.toLowerCase()+".";
+    const why=x.noted?"Accord noté sur la fiche de ce vin.":(x.i===0?"Style idéal : ":"Style qui convient aussi : ")+x.w.style.toLowerCase()+".";
     r.append(card(x.w,why,x.s.rank>=3?"En dépannage":labels[i]));
   });
 }
@@ -140,11 +157,10 @@ function renderRacks(){
 }
 
 let base=null;
-// Cave affichée = Excel + mouvements pas encore intégrés.
+// Cave affichée = feuille Google (ou liste d'origine si non reliée) + gestes en attente.
 function render(){
   if(!base)return;
-  forget(base.integrated);
-  data={...base,wines:applyOps(base.wines,localOps())};
+  data={...base,wines:applyOps((link()&&cache()?.wines)||base.wines,localOps())};
   renderStatus();
   const sel=$("#style"), keep=sel.value;
   sel.replaceChildren(new Option("Tous les styles",""),...[...new Set(data.wines.map(w=>w.style))].sort().map(s=>new Option(s,s)));sel.value=keep;
@@ -173,10 +189,30 @@ $("#close").onclick=()=>$("#sheet").close();
 $("#sheet").onclick=e=>{if(e.target===e.currentTarget)e.target.close()};
 $("#gear").onclick=()=>{renderSettings();$("#settings").showModal()};
 $("#closeSettings").onclick=()=>$("#settings").close();
-$("#saveToken").onclick=async()=>{const v=$("#token").value.trim();if(!v)return;const kept=store.set("cellier-token",v);$("#token").value="";$("#syncText").textContent="Vérification…";await refresh();renderSettings();if(!kept)$("#syncText").textContent+=" Ce navigateur ne conservera pas le jeton."};
-$("#forgetToken").onclick=()=>{store.del("cellier-token");syncState="local";renderStatus();renderSettings()};
+$("#connect").onclick=async()=>{
+  const url=$("#linkUrl").value.trim(), code=$("#linkCode").value;
+  if(!/^https:\/\/script\.google\.com\/.+\/exec$/.test(url)){$("#syncText").textContent="Le lien doit commencer par https://script.google.com/ et finir par /exec.";return}
+  if(code.length<8){$("#syncText").textContent="Le code doit faire au moins 8 caractères.";return}
+  if(link()?.url!==url)store.del("cellier-cache");
+  const kept=write("cellier-lien",{url,code});syncState="";$("#syncText").textContent="Connexion à la feuille…";$("#connect").disabled=true;
+  if(running)await running;
+  await refresh();$("#connect").disabled=false;if(syncState==="ok")$("#linkCode").value="";
+  render();renderSettings();if(!kept)$("#syncText").textContent+=" Ce navigateur ne conservera pas la liaison.";
+};
+$("#unlink").onclick=()=>{if(!confirm("Retirer la liaison sur cet appareil ? La feuille Google n'est pas effacée."))return;store.del("cellier-lien");store.del("cellier-cache");syncState="local";render();renderSettings()};
+$("#copyScript").onclick=async e=>{
+  const b=e.target;
+  try{const t=await (await fetch("script-google.gs",{cache:"no-cache"})).text();await navigator.clipboard.writeText(t);b.textContent="Script copié"}
+  catch{b.textContent="Copie impossible : ouvre le lien ci-dessous"}
+};
+$("#e_form").onsubmit=saveEdit;
+$("#e_form").oninput=e=>{if(e.target.id==="e_qty")slotSelects()};
+$("#e_form").onchange=()=>suggestions("e_",$("#e_sugg"));
+$("#e_cancel").onclick=()=>$("#edit").close();
+$("#moreRecipes").onclick=()=>{recipePage++;showRecipes()};
+$("#closeRecipes").onclick=()=>$("#recipes").close();
 addEventListener("online",refresh);
 // Recharge la cave au retour dans l'application.
-document.addEventListener("visibilitychange",()=>{if(!document.hidden)load()});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&!$("#edit").open)load()});
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js");
-load();
+addEventListener("DOMContentLoaded",()=>{load()});
