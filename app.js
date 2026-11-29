@@ -103,6 +103,17 @@ function renderCellar(){
   const q=l.reduce((n,w)=>n+w.qty,0), val=l.reduce((n,w)=>n+(w.price??0)*w.qty,0), no=l.reduce((n,w)=>n+(w.price===null?w.qty:0),0);
   $("#total").textContent=`${q} bouteilles · ${euro(val)}`+(no?` (hors ${no} sans prix)`:"");
   $("#list").replaceChildren(...l.map(w=>card(w)));
+  const last=f||st?[]:recent(data.wines,5);
+  $("#recent").replaceChildren(...(last.length?[el("h2",null,"Derniers ajouts"),
+    ...last.map(([w,at])=>card(w,null,"Ajouté le "+new Date(at).toLocaleDateString("fr-FR",{day:"numeric",month:"long"}))),el("h2",null,"Toute la cave")]:[]));
+}
+// Dernières bouteilles ajoutées : la date d'un nouveau vin est contenue dans son identifiant ;
+// les exemplaires ajoutés à un vin déjà connu viennent de l'historique de cet appareil.
+function recent(wines,count){
+  const at=new Map();
+  for(const w of wines){const t=/^n[0-9a-z]{9,}$/.test(w.id)?parseInt(w.id.slice(1,9),36):0;if(t>1.7e12&&t<Date.now()+864e5)at.set(w.id,t)}
+  for(const b of history())if(!b.undone)for(const o of b.ops)if(o.type==="more")at.set(o.wine,Math.max(o.at,at.get(o.wine)||0));
+  return wines.filter(w=>at.has(w.id)).map(w=>[w,at.get(w.id)]).sort((a,b)=>b[1]-a[1]).slice(0,count);
 }
 
 let casier=1;
