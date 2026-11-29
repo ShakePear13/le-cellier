@@ -4,7 +4,7 @@ const FIELD_LIST=[["name","Nom, château ou domaine"],["cuvee","Cuvée"],["appel
   ["color","Couleur",["Rouge","Blanc","Rosé","Effervescent","À confirmer"]],["year","Millésime","numeric"],
   ["style","Style (sert aux accords et aux recettes)",["Rouge léger","Rouge moyen","Rouge puissant","Blanc sec","Effervescent","À confirmer"]],
   ["grape","Cépage"],["pairings","Accords (plats séparés par ;)"],["qty","Quantité","numeric"],["price","Prix (€)","decimal"],["rating","Ma note (/5)","decimal"],
-  ["from","Garde : à partir de","numeric"],["to","Garde : jusqu'à","numeric"],["peak","Année d'apogée","numeric"],["short","Nom court (plan des casiers)"],["notes","Remarques","area"],["story","Histoire du domaine","area"]];
+  ["from","Garde : à partir de","numeric"],["to","Garde : jusqu'à","numeric"],["peak","Année d'apogée","numeric"],["short","Nom court (plan des casiers)"],["notes","Remarques","area"],["story","Histoire du domaine","area"],["link","Lien internet","url"]];
 const where=k=>{const [c,r,n]=k.split("-");return `Casier ${c}, rangée ${r}, col. ${n}`};
 
 // Repères généraux de garde, en années après le millésime.
@@ -34,6 +34,11 @@ function tidyName(text){
   if(t!==t.toLocaleUpperCase("fr")&&t!==t.toLocaleLowerCase("fr"))return t;
   return t.toLocaleLowerCase("fr").replace(/(?<!\p{L})chateau(?!\p{L})/gu,"château").replace(/(^|[\s\-'’(\/.&])(\p{L})/gu,(m,a,b)=>a+b.toLocaleUpperCase("fr"))
     .replace(/(?<![\p{L}'’])(Ii|Iii|Iv|Vi|Vii|Viii|Ix|Xi|Xii|Xiii|Xiv|Xv|Xvi)(?!\p{L})/gu,r=>r.toUpperCase()); // chiffres romains
+}
+// Adresse web saisie ou collée (même au milieu d'un texte partagé). Vide si ce n'est pas une adresse http(s).
+function webAddress(text){
+  const t=String(text||"").trim(), found=t.match(/https?:\/\/\S+/i), s=found?found[0]:/^[^\s\/:@]+\.[a-z]{2,}(\/\S*)?$/i.test(t)?"https://"+t:"";
+  try{const u=new URL(s);return u.hostname.includes(".")?u.href:""}catch{return""}
 }
 // Champs remplis par la recherche : surbrillance jusqu'à ce qu'on les modifie.
 function propose(prefix,name,value,source){
@@ -82,7 +87,7 @@ async function complete(prefix){
   // 1) Le même vin déjà en cave.
   const others=data.wines.filter(w=>!(prefix==="e_"&&w.id===editing?.id)&&v("name")&&norm(w.name)===norm(v("name"))&&(!v("appellation")||norm(w.appellation)===norm(v("appellation"))));
   const twin=others.find(w=>w.year===v("year")&&norm(w.cuvee)===norm(v("cuvee")));
-  if(twin){add("price",twin.price,"repris de ta cave");add("pairings",twin.pairings,"repris de ta cave")}
+  if(twin){add("link",twin.link,"repris de ta cave");add("price",twin.price,"repris de ta cave");add("pairings",twin.pairings,"repris de ta cave")}
   const near=twin||others.find(w=>norm(w.cuvee)===norm(v("cuvee")));
   if(near)for(const k of ["appellation","region","color","style","grape"])add(k,near[k],"repris de ta cave");
   if(others[0])add("story",others.find(w=>w.story)?.story,"repris de ta cave");
@@ -110,7 +115,7 @@ function buildFields(container,prefix){
     const l=el("label",null,label);let e;
     if(Array.isArray(type)){e=el("select");e.add(new Option("À compléter",""));type.forEach(o=>e.add(new Option(o,o)))}
     else if(type==="area"){e=el("textarea");e.rows=3}
-    else{e=el("input");e.autocomplete="off";if(type==="list")e.setAttribute("list","appList");else if(type)e.inputMode=type}
+    else{e=el("input");e.autocomplete="off";if(type==="list")e.setAttribute("list","appList");else if(type)e.inputMode=type;if(type==="url")e.placeholder="https://… (colle l'adresse)"}
     e.id=prefix+n;l.append(e);container.append(l);
     if(n==="year"){
       const f=el("div","finder"), b=el("button","second","🔎 Rechercher et compléter"), found=el("div");b.type="button";b.onclick=()=>complete(prefix);found.id=prefix+"found";found.setAttribute("aria-live","polite");f.append(b,found);container.append(f);
@@ -143,6 +148,7 @@ function readValues(prefix){
   for(const [n,label,type] of FIELD_LIST){
     const s=$("#"+prefix+n).value.trim();
     if(["price","rating","from","to","qty"].includes(n)){const x=s===""?null:+s.replace(",",".");if(x!==null&&!(Number.isFinite(x)&&x>=0))problem=`« ${label} » doit être un nombre.`;out[n]=x}
+    else if(n==="link"){out[n]=webAddress(s);if(s&&!out[n])problem=`« ${label} » doit être une adresse internet (https://…).`}
     else out[n]=n==="name"?tidyName(s):s;
   }
   if(!problem&&(out.from===null)!==(out.to===null))problem="Pour la garde, remplis les deux années (ou aucune).";

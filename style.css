@@ -68,3 +68,4 @@ dialog#photo[open]{display:flex;flex-direction:column}
 #photoView{flex:1;min-height:0;overflow:auto;display:flex;touch-action:pan-x pan-y;overscroll-behavior:contain}
 #photoView img{margin:auto;max-width:none;flex:none;height:auto;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #photo .tools{display:flex;gap:10px;padding:10px}#photo .tools button{flex:1;padding:12px;border:1px solid #666;border-radius:12px;background:#222;color:#fff;font-size:1.2rem}#photo .tools #closePhoto{flex:2;font-size:1rem}
+dd a{color:var(--accent);word-break:break-word}

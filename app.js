@@ -16,6 +16,8 @@ function card(w,why,rankLabel,slot){
   const dl=el("dl");
   [["Prix",w.price===null?"Non renseigné":euro(w.price)],["Ma note",w.rating===null?"":w.rating.toLocaleString("fr-FR")+" / 5"],["Couleur",w.color],["Région",w.region],["Cépage",w.grape],["Accords",w.pairings],["Apogée",w.peak],["Remarques",w.notes],["Histoire",w.story]]
     .forEach(([k,v])=>{if(v){dl.append(el("dt",null,k),el("dd",null,v))}});
+  const url=webAddress(w.link);
+  if(url){const a=el("a",null,"Ouvrir la page ("+new URL(url).hostname.replace(/^www\./,"")+")"), dd=el("dd");a.href=url;a.target="_blank";a.rel="noopener noreferrer";dd.append(a);dl.append(el("dt",null,"Lien"),dd)}
   const act=el("div","act"), drink=el("button","primary","Bouteille bue");drink.type="button";
   drink.onclick=e=>{e.stopPropagation();drinkOne(w,slot)};
   const edit=el("button","second","Modifier");edit.type="button";edit.onclick=()=>openEdit(w);

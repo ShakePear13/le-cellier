@@ -6,7 +6,7 @@ const CODE = "CHANGE-MOI";
 
 const COLS = [["id","ID"],["color","Couleur"],["region","Région"],["appellation","Appellation"],["name","Nom / Château / Domaine"],["cuvee","Cuvée"],
   ["year","Millésime"],["qty","Quantité"],["price","Prix (€)"],["from","Garde début"],["to","Garde fin"],["peak","Année d'apogée"],["style","Style"],
-  ["grape","Cépage"],["place","Emplacement"],["rating","Ma note (/5)"],["pairings","Accords"],["short","Nom court (plan)"],["notes","Notes"],["story","Histoire du domaine"]];
+  ["grape","Cépage"],["place","Emplacement"],["rating","Ma note (/5)"],["pairings","Accords"],["short","Nom court (plan)"],["notes","Notes"],["story","Histoire du domaine"],["link","Lien internet"]];
 const NUMBERS = ["qty","price","from","to","rating"];
 
 function doPost(e) {
@@ -38,6 +38,7 @@ function sync(req) {
   // Redessine la synthèse si elle manque ou si un total est en erreur.
   const totals = book.getSheetByName("Synthèse");
   if (!created && (!totals || String(totals.getRange(3, 2).getDisplayValue()).charAt(0) === "#")) summary(book);
+  addColumn(sheet, "Lien internet");
   let table = read(sheet);
   const log = book.getSheetByName("Mouvements") || newLog(book);
   const done = {}, batches = {};
@@ -117,6 +118,13 @@ function read(sheet) {
   return {headers:headers, items:items, dirty:dirty};
 }
 // Un texte commençant par = + - @ ne doit jamais devenir une formule.
+// Ajoute à la fin de l'inventaire une colonne apparue avec une nouvelle version.
+function addColumn(sheet, title) {
+  const width = sheet.getLastColumn();
+  if (sheet.getRange(1, 1, 1, width).getValues()[0].map(String).indexOf(title) >= 0) return;
+  if (width + 1 > sheet.getMaxColumns()) sheet.insertColumnsAfter(sheet.getMaxColumns(), 1);
+  sheet.getRange(1, width + 1).setValue(title).setFontWeight("bold").setBackground("#5b1a2e").setFontColor("#ffffff");
+}
 function safe(v) { return typeof v === "string" && /^[=+\-@]/.test(v) ? "'" + v : v; }
 function write(sheet, items, headers) {
   const rows = items.map(x => {
