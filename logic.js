@@ -67,6 +67,21 @@ function layout(wines){
   return{slots,unplaced,clashes,casiers,rows};
 }
 
+// Recherche : tous les mots saisis (même incomplets) doivent figurer dans la fiche.
+function matches(w,query){
+  const q=norm(query).split(" ").filter(Boolean), t=norm([w.name,w.cuvee,w.short,w.appellation,w.region,w.grape,w.color,w.year].join(" "));
+  return q.length>0&&q.every(x=>(" "+t).includes(" "+x));
+}
+// « rangée 6, col. 1 à 3 » pour des places voisines d'une même rangée.
+function describePlaces(keys){
+  const g=new Map();
+  for(const key of keys){const [c,r,k]=key.split("-").map(Number);const id=c+"-"+r;if(!g.has(id))g.set(id,{c,r,k:[]});g.get(id).k.push(k)}
+  return [...g.values()].sort((a,b)=>a.c-b.c||a.r-b.r).map(({c,r,k})=>{
+    k.sort((a,b)=>a-b);const suite=k.length>2&&k[k.length-1]-k[0]===k.length-1;
+    return{casier:c,text:`Casier ${c} · rangée ${r} · col. ${suite?k[0]+" à "+k[k.length-1]:k.join(", ")}`};
+  });
+}
+
 // Familles et couleurs reprises de l'onglet Rangement de l'Excel.
 const FAMILIES={bxl:["Bordeaux, rangées 1 et 2 (garde longue)","#8ea9db"],bxm:["Bordeaux, autres rangées","#b4c7e7"],so:["Sud-Ouest / Languedoc-Roussillon","#f4b183"],
   rho:["Rhône","#c9c9c9"],esp:["Espagne","#ffd966"],bou:["Bourgogne","#d9a9a9"],bea:["Beaujolais","#e6b8b7"],loi:["Loire rouge","#a9d18e"],

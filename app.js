@@ -42,6 +42,24 @@ function renderCellar(){
 }
 
 let casier=1;
+// Liste les emplacements trouvés ; renvoie les bouteilles correspondantes pour les entourer dans le plan.
+function renderFound(l){
+  const q=$("#find").value, box=$("#found"); box.replaceChildren();
+  if(!norm(q))return null;
+  const hits=data.wines.filter(w=>matches(w,q));
+  if(!hits.length){box.append(el("p","msg","Aucune bouteille trouvée dans la cave."));return new Set()}
+  for(const w of hits){
+    const keys=[...l.slots].filter(([,v])=>v===w).map(([k])=>k), lost=l.unplaced.find(u=>u.w===w);
+    const item=el("div","hit"); item.append(el("strong",null,w.name+(w.year?" "+w.year:"")),el("span","sub",[w.cuvee,w.appellation,w.color].filter(Boolean).join(" · ")));
+    for(const p of describePlaces(keys)){
+      const b=el("button","go",p.text+" ›");b.type="button";
+      b.onclick=()=>{casier=p.casier;$("#find").blur();renderRacks();$("#casiers").scrollIntoView({behavior:"smooth"})};item.append(b);
+    }
+    if(lost)item.append(el("span","muted",`${lost.n} bouteille${lost.n>1?"s":""} sans emplacement`));
+    box.append(item);
+  }
+  return new Set(hits);
+}
 const shortName=w=>w.short?w.short.replace("/","/\u200b"):(/^vinovalie/i.test(w.name)&&w.cuvee?w.cuvee:w.name.replace(/^(Château|Domaine( de la| de| des)?) /i,"").replace(/ \(.*?\)/g,""));
 function openSheet(w,place){
   const c=card(w);c.open=true;c.querySelector("summary").onclick=e=>e.preventDefault();
@@ -49,7 +67,8 @@ function openSheet(w,place){
 }
 function renderRacks(){
   const l=layout(data.wines); casier=Math.min(casier,l.casiers);
-  $("#casiers").replaceChildren(...Array.from({length:l.casiers},(_,i)=>{const b=el("button",i+1===casier?"on":null,"Casier "+(i+1));b.type="button";b.onclick=()=>{casier=i+1;renderRacks()};return b}));
+  const hits=renderFound(l), count=c=>hits?[...l.slots].filter(([k,w])=>k.startsWith(c+"-")&&hits.has(w)).length:0;
+  $("#casiers").replaceChildren(...Array.from({length:l.casiers},(_,i)=>{const b=el("button",i+1===casier?"on":null,"Casier "+(i+1)+(count(i+1)?` (${count(i+1)})`:""));b.type="button";b.onclick=()=>{casier=i+1;renderRacks()};return b}));
   const used=new Set(), cells=[el("span")]; let n=0;
   for(let k=1;k<=5;k++)cells.push(el("span","head","Col. "+k));
   for(let r=1;r<=l.rows;r++){
@@ -61,7 +80,7 @@ function renderRacks(){
       const b=el("button","slot");b.type="button";b.style.background=FAMILIES[f][1];
       b.append(el("b",null,shortName(w)),el("small",null,w.year||""));
       if([0,4,5].includes(s.rank))b.append(el("i","dot "+(s.rank===0?"soon":"late")));
-      b.setAttribute("aria-label",`${where} : ${w.name} ${w.year}. ${s.label}`);b.onclick=()=>openSheet(w,where);cells.push(b);
+      b.setAttribute("aria-label",`${where} : ${w.name} ${w.year}. ${s.label}`);b.onclick=()=>openSheet(w,where);if(hits&&hits.size)b.classList.add(hits.has(w)?"match":"dim");cells.push(b);
     }
   }
   $("#grid").replaceChildren(...cells);
@@ -91,6 +110,11 @@ $("#form").onsubmit=e=>{e.preventDefault();if(!data||!$("#q").value.trim())retur
 $("#occ").onclick=e=>{const v=e.target.dataset.v;if(v===undefined)return;occasion=v;[...$("#occ").children].forEach(b=>b.classList.toggle("on",b===e.target));if(current)show(current)};
 $("#filter").oninput=$("#style").onchange=()=>data&&renderCellar();
 document.querySelector("nav").onclick=e=>{const t=e.target.dataset.tab;if(!t)return;["search","racks","cellar"].forEach(i=>$("#"+i).hidden=i!==t);document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b===e.target));scrollTo(0,0)};
+$("#find").oninput=()=>{
+  if(!data)return; const l=layout(data.wines), found=[...l.slots].filter(([,w])=>matches(w,$("#find").value)).map(([k])=>+k.split("-")[0]);
+  if(found.length&&!found.includes(casier))casier=Math.min(...found);
+  renderRacks();
+};
 $("#close").onclick=()=>$("#sheet").close();
 $("#sheet").onclick=e=>{if(e.target===e.currentTarget)e.target.close()};
 // Recharge la cave au retour dans l'application.
