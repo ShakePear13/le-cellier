@@ -30,10 +30,10 @@ const FIELDS=FIELD_LIST.map(f=>f[0]);
 const field=n=>$("#f_"+n);
 let restock=null;
 function resetForm(){
-  FIELDS.forEach(n=>field(n).value=n==="qty"?"1":"");restock=null;$("#addSugg").replaceChildren();$("#plan").replaceChildren();$("#same").replaceChildren();
+  FIELDS.forEach(n=>field(n).value=n==="qty"?"1":"");restock=null;resetSearch("f_");$("#plan").replaceChildren();$("#same").replaceChildren();
 }
 function fill(v){for(const n of FIELDS)if(v[n]!==undefined&&v[n]!==null&&v[n]!==""){const e=field(n);if(e.tagName==="SELECT"&&![...e.options].some(o=>o.value===String(v[n])))e.add(new Option(v[n],v[n]));e.value=v[n]}markEmpty()}
-function markEmpty(){if(!restock)suggestions("f_",$("#addSugg"));else $("#addSugg").replaceChildren();FIELDS.forEach(n=>field(n).classList.toggle("todo",!field(n).value&&["name","appellation","region","color","year","style"].includes(n)))}
+function markEmpty(){$("#addFields .finder").hidden=!!restock;FIELDS.forEach(n=>field(n).classList.toggle("todo",!field(n).value&&["name","appellation","region","color","year","style"].includes(n)))}
 // Bouteilles de la cave qui ressemblent à ce qui a été lu.
 function suggestSame(text){
   const t=" "+norm(text)+" ", skip=new Set("chateau domaine cuvee grand vin vins les des cave vignoble vignobles famille maison appellation controlee bordeaux bourgogne".split(" "));
@@ -44,7 +44,7 @@ function suggestSame(text){
   box.append(el("p","muted","Déjà dans ta cave ? Touche la bouteille si c'est la même."));
   for(const {w} of found){
     const b=el("button","chip",[w.name,w.cuvee,w.year].filter(Boolean).join(" · "));b.type="button";
-    b.onclick=()=>{resetForm();fill({...w,qty:1});restock=w.id;$("#addSugg").replaceChildren();FIELDS.forEach(n=>field(n).disabled=n!=="qty");box.replaceChildren(el("p","msg",`Ajout d'exemplaires de ${w.name} ${w.year}. Indique la quantité.`));
+    b.onclick=()=>{resetForm();fill({...w,qty:1});restock=w.id;resetSearch("f_");$("#addFields .finder").hidden=true;FIELDS.forEach(n=>field(n).disabled=n!=="qty");box.replaceChildren(el("p","msg",`Ajout d'exemplaires de ${w.name} ${w.year}. Indique la quantité.`));
       const c=el("button","link","Non, c'est une autre bouteille");c.type="button";c.onclick=()=>{lock(false);resetForm();markEmpty()};box.append(c)};
     box.append(b);
   }
@@ -106,5 +106,6 @@ $("#camera").onchange=$("#gallery").onchange=e=>{readPhotos([...e.target.files])
 $("#manual").onclick=()=>{photos++;lock(false);resetForm();openForm();$("#thumbs").replaceChildren();$("#rawBox").hidden=true;status("");markEmpty()};
 $("#addForm").onsubmit=e=>{e.preventDefault();showPlan()};
 $("#addForm").oninput=e=>{if(!e.target.closest("#plan")){$("#plan").replaceChildren();markEmpty()}};
-field("appellation").onchange=()=>{const a=APPELLATIONS.find(x=>norm(x.name)===norm(field("appellation").value));if(a){const empty=Object.fromEntries(Object.entries({region:a.region,color:a.color,style:a.style,grape:a.grape}).filter(([k])=>!field(k).value));fill(empty)}};
+field("appellation").onchange=()=>{const a=APPELLATIONS.find(x=>norm(x.name)===norm(field("appellation").value));if(a){for(const k of ["region","color","style","grape"])propose("f_",k,a[k],"repère de l'appellation");$("#plan").replaceChildren();markEmpty()}};
+$("#addForm").addEventListener("proposed",()=>{$("#plan").replaceChildren();markEmpty()});
 APPELLATIONS.forEach(a=>$("#appList").append(new Option(a.name)));

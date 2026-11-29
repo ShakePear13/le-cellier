@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#5b1a2e">
 <meta name="robots" content="noindex">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self' https://script.google.com https://script.googleusercontent.com data: blob:; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://fr.wikipedia.org data: blob:; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="La Cave">
 <title>La Cave</title>
@@ -50,7 +50,6 @@
     <form id="addForm" hidden novalidate>
       <div id="same"></div>
       <div id="addFields"></div>
-      <div id="addSugg"></div>
       <details id="rawBox" hidden><summary class="muted">Voir le texte lu</summary><pre id="raw"></pre></details>
       <button class="primary" id="propose">Proposer un rangement</button>
       <div id="plan"></div>
@@ -69,7 +68,6 @@
 <dialog id="edit"><form id="e_form" novalidate>
   <h2>Modifier la bouteille</h2>
   <div id="e_fields"></div>
-  <div id="e_sugg"></div>
   <div id="e_slots"></div>
   <p id="e_msg" class="reason" aria-live="polite"></p>
   <button class="primary">Enregistrer</button>

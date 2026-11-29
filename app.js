@@ -178,6 +178,13 @@ async function load(){
 
 $("#form").onsubmit=e=>{e.preventDefault();if(!data||!$("#q").value.trim())return;$("#q").blur();show(findDish(data.dishes,$("#q").value))};
 $("#occ").onclick=e=>{const v=e.target.dataset.v;if(v===undefined)return;occasion=v;[...$("#occ").children].forEach(b=>b.classList.toggle("on",b===e.target));if(current)show(current)};
+// Croix d'effacement à droite de chaque champ de recherche.
+document.querySelectorAll('input[type="search"]').forEach(i=>{
+  const box=el("span","search"), x=el("button",null,"×");x.type="button";x.setAttribute("aria-label","Effacer la recherche");
+  i.before(box);box.append(i,x);
+  x.onclick=()=>{i.value="";i.dispatchEvent(new Event("input",{bubbles:true}));i.focus()};
+});
+$("#q").oninput=()=>{if(!$("#q").value){current=null;$("#results").replaceChildren()}};
 $("#filter").oninput=$("#style").onchange=()=>data&&renderCellar();
 document.querySelector("nav").onclick=e=>{const t=e.target.dataset.tab;if(!t)return;["search","racks","add","cellar"].forEach(i=>$("#"+i).hidden=i!==t);document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b===e.target));scrollTo(0,0)};
 $("#find").oninput=()=>{
@@ -207,7 +214,6 @@ $("#copyScript").onclick=async e=>{
 };
 $("#e_form").onsubmit=saveEdit;
 $("#e_form").oninput=e=>{if(e.target.id==="e_qty")slotSelects()};
-$("#e_form").onchange=()=>suggestions("e_",$("#e_sugg"));
 $("#e_cancel").onclick=()=>$("#edit").close();
 $("#moreRecipes").onclick=()=>{recipePage++;showRecipes()};
 $("#closeRecipes").onclick=()=>$("#recipes").close();
