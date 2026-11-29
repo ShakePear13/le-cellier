@@ -48,12 +48,13 @@ async function wikiStory(name){
   if(!words.some(w=>!generic.has(w)))return null;
   const ctl=new AbortController(), t=setTimeout(()=>ctl.abort(),8000);
   try{
-    const r=await fetch("https://fr.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrlimit=5&prop=extracts&exintro=1&explaintext=1&exlimit=5&gsrsearch="+encodeURIComponent(name),{signal:ctl.signal});
+    const r=await fetch("https://fr.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrlimit=5&prop=extracts|pageprops&ppprop=disambiguation&exintro=1&explaintext=1&exlimit=5&gsrsearch="+encodeURIComponent(name),{signal:ctl.signal});
     if(!r.ok)throw new Error("wikipedia");
     const pages=Object.values((await r.json()).query?.pages||{}).sort((a,b)=>a.index-b.index);
     for(const p of pages){
       const title=norm(p.title.replace(/\(.*?\)/g,"")).split(" ").filter(w=>!small.has(w)), text=String(p.extract||"").replace(/\s+/g," ").trim();
-      if(!words.every(w=>title.includes(w))||title.length>words.length+1||!/(^|[^\p{L}])(vins?|vignobles?|viticoles?|vigneronn?e?s?)(?!\p{L})/iu.test(text))continue;
+      if(p.pageprops&&"disambiguation" in p.pageprops)continue; // page d'homonymes
+      if(/peut désigner|peut faire référence|porté par/i.test(text.slice(0,200))||!words.every(w=>title.includes(w))||title.length>words.length+1||!/(^|[^\p{L}])(vins?|vignobles?|viticoles?|vigneronn?e?s?)(?!\p{L})/iu.test(text))continue;
       let short="";for(const sentence of text.split(/(?<=\.) (?=\p{Lu})/u)){if(short&&(short+sentence).length>450)break;short+=(short?" ":"")+sentence}
       return short.slice(0,600)+" (Source : Wikipédia, "+p.title+")";
     }
