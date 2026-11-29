@@ -35,6 +35,9 @@ function sync(req) {
     summary(book);
     created = true;
   }
+  // Redessine la synthèse si elle manque ou si un total est en erreur.
+  const totals = book.getSheetByName("Synthèse");
+  if (!created && (!totals || String(totals.getRange(3, 2).getDisplayValue()).charAt(0) === "#")) summary(book);
   let table = read(sheet);
   const log = book.getSheetByName("Mouvements") || newLog(book);
   const done = {}, batches = {};
