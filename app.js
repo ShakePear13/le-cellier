@@ -202,7 +202,7 @@ $("#connect").onclick=async()=>{
 $("#unlink").onclick=()=>{if(!confirm("Retirer la liaison sur cet appareil ? La feuille Google n'est pas effacée."))return;store.del("cellier-lien");store.del("cellier-cache");syncState="local";render();renderSettings()};
 $("#copyScript").onclick=async e=>{
   const b=e.target;
-  try{const t=await (await fetch("script-google.gs",{cache:"no-cache"})).text();await navigator.clipboard.writeText(t);b.textContent="Script copié"}
+  try{const t=await (await fetch("script-google.txt",{cache:"no-cache"})).text();await navigator.clipboard.writeText(t);b.textContent="Script copié"}
   catch{b.textContent="Copie impossible : ouvre le lien ci-dessous"}
 };
 $("#e_form").onsubmit=saveEdit;
