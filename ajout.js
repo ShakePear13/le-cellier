@@ -52,10 +52,14 @@ function suggestSame(text){
 const lock=v=>FIELDS.forEach(n=>field(n).disabled=v);
 function openForm(){$("#addForm").hidden=false}
 
+function clearThumbs(){$("#thumbs").querySelectorAll("img").forEach(i=>URL.revokeObjectURL(i.src));$("#thumbs").replaceChildren()}
 async function readPhotos(files){
   if(!files.length||!data)return;
-  lock(false);resetForm();openForm();$("#thumbs").replaceChildren();$("#raw").textContent="";$("#rawBox").hidden=true;
-  for(const f of files){const i=new Image();i.src=URL.createObjectURL(f);i.onload=()=>URL.revokeObjectURL(i.src);i.alt="Photo de l'étiquette";$("#thumbs").append(i)}
+  lock(false);resetForm();openForm();clearThumbs();$("#raw").textContent="";$("#rawBox").hidden=true;
+  for(const f of files){
+    const b=el("button"),i=new Image();b.type="button";b.setAttribute("aria-label","Agrandir la photo");i.src=URL.createObjectURL(f);i.alt="Photo de l'étiquette";
+    b.append(i);b.onclick=()=>openPhoto(i.src);$("#thumbs").append(b);
+  }
   const run=++photos; $("#addForm").classList.add("busy");
   try{
     status("Préparation de la lecture (plus long la première fois)…");
@@ -97,13 +101,13 @@ function showPlan(){
     const moves=plan.moves.filter(m=>chosen.includes(m.from)).map(m=>({type:"move",wine:m.wine.id,from:m.from,to:m.to}));
     const add=restock?{type:"more",wine:restock,qty,slots:chosen}:{type:"add",wine,qty,slots:chosen};
     const batch=record([...moves,add],`Ajout de ${qty} × ${target.name} ${target.year}`.trim());
-    lock(false);resetForm();$("#addForm").hidden=true;$("#thumbs").replaceChildren();status("");
+    lock(false);resetForm();$("#addForm").hidden=true;clearThumbs();status("");
     changed(`Ajouté : ${target.name}. ${chosen.length?where(chosen[0])+(chosen.length>1?" et suivantes":""):"Sans emplacement"}.`,batch);
   };
   box.append(ok);ok.scrollIntoView({behavior:"smooth",block:"nearest"});
 }
 $("#camera").onchange=$("#gallery").onchange=e=>{readPhotos([...e.target.files]);e.target.value=""};
-$("#manual").onclick=()=>{photos++;lock(false);resetForm();openForm();$("#thumbs").replaceChildren();$("#rawBox").hidden=true;status("");markEmpty()};
+$("#manual").onclick=()=>{photos++;lock(false);resetForm();openForm();clearThumbs();$("#rawBox").hidden=true;status("");markEmpty()};
 $("#addForm").onsubmit=e=>{e.preventDefault();showPlan()};
 $("#addForm").oninput=e=>{if(!e.target.closest("#plan")){$("#plan").replaceChildren();markEmpty()}};
 field("appellation").onchange=()=>{const a=APPELLATIONS.find(x=>norm(x.name)===norm(field("appellation").value));if(a){for(const k of ["region","color","style","grape"])propose("f_",k,a[k],"repère de l'appellation");$("#plan").replaceChildren();markEmpty()}};

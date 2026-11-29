@@ -32,7 +32,7 @@ function pairingsFor(style){
 function tidyName(text){
   const t=String(text);
   if(t!==t.toLocaleUpperCase("fr")&&t!==t.toLocaleLowerCase("fr"))return t;
-  return t.toLocaleLowerCase("fr").replace(/(^|[\s\-'’(\/.&])(\p{L})/gu,(m,a,b)=>a+b.toLocaleUpperCase("fr"))
+  return t.toLocaleLowerCase("fr").replace(/(?<!\p{L})chateau(?!\p{L})/gu,"château").replace(/(^|[\s\-'’(\/.&])(\p{L})/gu,(m,a,b)=>a+b.toLocaleUpperCase("fr"))
     .replace(/(?<![\p{L}'’])(Ii|Iii|Iv|Vi|Vii|Viii|Ix|Xi|Xii|Xiii|Xiv|Xv|Xvi)(?!\p{L})/gu,r=>r.toUpperCase()); // chiffres romains
 }
 // Champs remplis par la recherche : surbrillance jusqu'à ce qu'on les modifie.

@@ -46,6 +46,7 @@
     <button type="button" id="manual" class="link">Saisir sans photo</button>
     <p class="muted">Photographie l'étiquette de face, de près et sans reflet. Pour ajouter la contre-étiquette, choisis les deux images ensemble dans tes photos. Les photos restent sur l'appareil.</p>
     <div id="thumbs"></div>
+    <p id="thumbHint" class="muted">Touche une photo pour l'agrandir.</p>
     <p id="ocrStatus" class="reason" aria-live="polite"></p>
     <form id="addForm" hidden novalidate>
       <div id="same"></div>
@@ -64,6 +65,10 @@
 </main>
 <nav><button data-tab="search" class="on">Accorder</button><button data-tab="racks">Casiers</button><button data-tab="add">Ajouter</button><button data-tab="cellar">Ma cave</button></nav>
 <dialog id="sheet"><div id="sheetBody"></div><button type="button" id="close">Fermer</button></dialog>
+<dialog id="photo" aria-label="Photo de l'étiquette">
+  <div id="photoView"><img alt="Photo de l'étiquette en grand"></div>
+  <div class="tools"><button type="button" id="zoomOut" aria-label="Réduire">−</button><button type="button" id="zoomIn" aria-label="Agrandir">+</button><button type="button" id="closePhoto">Fermer</button></div>
+</dialog>
 <div id="toast" role="status" hidden></div>
 <dialog id="edit"><form id="e_form" novalidate>
   <h2>Modifier la bouteille</h2>
@@ -111,5 +116,6 @@
 <script src="fiche.js"></script>
 <script src="app.js"></script>
 <script src="ajout.js"></script>
+<script src="photo.js"></script>
 </body>
 </html>
