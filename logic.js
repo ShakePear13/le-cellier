@@ -29,16 +29,18 @@ function parseCellar(sheets){
   const inv=sheets["Inventaire"], acc=sheets["Accords"];
   if(!inv||!acc)throw new Error("Onglet « Inventaire » ou « Accords » introuvable.");
   if(!inv.length||!("style" in inv[0])||!("quantite" in inv[0]))throw new Error("Colonne « Style » ou « Quantité » introuvable.");
-  const wines=inv.map(r=>{
+  const wines=inv.map((r,index)=>{
     const g=k=>String(r[k]??"").trim(), q=num(r["quantite"]), garde=g("potentiel de garde").match(/(\d{4})\s*>\s*(\d{4})/);
     const name=[g("nom chateau domaine"),g("cuvee")].filter(Boolean);
-    return{name:name[0]||g("appellation")||"Vin sans nom",cuvee:name[1]||"",appellation:g("appellation"),region:g("region"),color:g("couleur"),
-      year:g("millesime"),qty:q===null?1:q,price:num(r["prix"]),from:garde?+garde[1]:null,to:garde?+garde[2]:null,peak:g("annee d apogee"),
+    const qty=q===null?1:q;
+    return{id:g("id")||"r"+index,slots:parsePlace(g("emplacement")).slice(0,Math.max(0,qty)).map(p=>`${p.c}-${p.r}-${p.k}`),name:name[0]||g("appellation")||"Vin sans nom",cuvee:name[1]||"",appellation:g("appellation"),region:g("region"),color:g("couleur"),
+      year:g("millesime"),qty,price:num(r["prix"]),from:garde?+garde[1]:null,to:garde?+garde[2]:null,peak:g("annee d apogee"),
       style:g("style")||"À confirmer",grape:g("cepage"),place:g("emplacement"),rating:num(r["ma note 5"]),short:g("nom court plan"),notes:g("notes"),story:g("anecdote histoire du domaine")};
   }).filter(w=>w.qty>0&&(w.appellation||w.name!=="Vin sans nom"));
   const dishes=acc.filter(r=>r["plat"]).map(r=>({name:String(r["plat"]),keys:[r["plat"],...String(r["mots cles separes par"]||"").split(";")].filter(k=>norm(k)),
     styles:[r["1er choix"],r["2e choix"]].map(s=>String(s||"").trim()).filter(Boolean),why:String(r["raison affichee"]||"")}));
-  return{wines,dishes};
+  const integrated=new Set((sheets["Mouvements"]||[]).map(r=>String(r["id"]||"")).filter(Boolean));
+  return{wines,dishes,integrated};
 }
 
 // Emplacements : « Casier 1, rangée 6, col. 1 à 5 ; Casier 2, rangée 3, col. 4 » ou « Casier 3, rangées 1 à 4 ».
@@ -56,7 +58,7 @@ function parsePlace(text){
 function layout(wines){
   const slots=new Map(), unplaced=[], clashes=[]; let casiers=3, rows=10;
   for(const w of wines){
-    const all=parsePlace(w.place).filter(p=>p.c>=1&&p.c<=20&&p.r>=1); let n=0;
+    const all=w.slots.map(s=>{const [c,r,k]=s.split("-").map(Number);return{c,r,k}}).filter(p=>p.c>=1&&p.c<=20&&p.r>=1); let n=0;
     for(const p of all){
       if(n>=w.qty)break; const key=`${p.c}-${p.r}-${p.k}`;
       if(slots.has(key)){clashes.push({key,w});continue}

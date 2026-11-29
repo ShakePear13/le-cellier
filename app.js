@@ -4,7 +4,7 @@ const euro=n=>n.toLocaleString("fr-FR",{style:"currency",currency:"EUR"});
 const year=new Date().getFullYear();
 let data=null,occasion="",current=null;
 
-function card(w,why,rankLabel){
+function card(w,why,rankLabel,slot){
   const s=state(w,year), d=el("details","card");
   const sum=el("summary");
   if(rankLabel)sum.append(el("span","rank",rankLabel));
@@ -16,8 +16,53 @@ function card(w,why,rankLabel){
   const dl=el("dl");
   [["Prix",w.price===null?"Non renseigné":euro(w.price)],["Ma note",w.rating===null?"":w.rating.toLocaleString("fr-FR")+" / 5"],["Couleur",w.color],["Région",w.region],["Cépage",w.grape],["Apogée",w.peak],["Remarques",w.notes],["Histoire",w.story]]
     .forEach(([k,v])=>{if(v){dl.append(el("dt",null,k),el("dd",null,v))}});
-  d.append(sum,dl);return d;
+  const act=el("div","act"), drink=el("button","primary","Bouteille bue");drink.type="button";
+  drink.onclick=e=>{e.stopPropagation();drinkOne(w,slot)};act.append(drink);
+  d.append(sum,act,dl);return d;
 }
+
+// Sort une bouteille : celle de la case touchée, sinon une bouteille sans place, sinon la dernière de la ligne.
+function drinkOne(w,slot){
+  const now=data.wines.find(x=>x.id===w.id); if(!now)return;
+  const key=slot||(now.qty>now.slots.length?null:now.slots[now.slots.length-1]);
+  const batch=record([{type:"drink",wine:now.id,slot:key}],`Bue : ${now.name} ${now.year}`.trim());
+  if($("#sheet").open)$("#sheet").close();
+  const [c,r,k]=key?key.split("-"):[];
+  changed(`Bouteille sortie de la cave : ${now.name}`+(key?` (casier ${c}, rangée ${r}, col. ${k}).`:"."),batch);
+}
+function undo(batch,label){record([{type:"cancel",target:batch}],"Annulation : "+label);changed("Annulé.")}
+let toastTimer;
+function toast(text,batch){
+  const t=$("#toast");t.replaceChildren(el("span",null,text));t.hidden=false;
+  if(batch){const b=el("button",null,"Annuler");b.type="button";b.onclick=()=>undo(batch,text);t.append(b)}
+  clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.hidden=true,10000);
+}
+function changed(message,batch){render();toast(message,batch);refresh()}
+
+let syncState="local";
+function renderStatus(){
+  if(!data)return;
+  const waiting=Object.values(localOps()).filter(o=>o.pending).length;
+  let t=data.wines.reduce((n,w)=>n+w.qty,0)+" bouteilles"+(navigator.onLine?"":" · hors ligne");
+  if(syncState==="refused")t+=" · jeton refusé (voir Réglages)";
+  else if(waiting&&token())t+=` · ${waiting} à envoyer`;
+  else if(waiting)t+=" · changements sur cet appareil seulement";
+  $("#count").textContent=t;
+}
+function renderSettings(){
+  $("#syncText").textContent=!token()?"Partage désactivé : les changements restent sur cet appareil.":
+    syncState==="ok"?"Partage actif et à jour.":syncState==="refused"?"Jeton refusé : vérifie qu'il autorise l'écriture (Contents) sur le-cellier.":syncState==="offline"?"Pas de connexion : l'envoi reprendra plus tard.":syncState==="error"?"Envoi impossible pour le moment.":"Partage activé.";
+  $("#forgetToken").hidden=!token();
+  const all=Object.values(localOps()), cancelled=new Set(all.filter(o=>o.type==="cancel").map(o=>o.target)), batches=new Map();
+  all.filter(o=>o.type!=="cancel").forEach(o=>batches.set(o.batch,o));
+  const items=[...batches.values()].sort((a,b)=>b.at-a.at).slice(0,20).map(o=>{
+    const li=el("li");li.append(el("span",null,`${new Date(o.at).toLocaleDateString("fr-FR")} · ${o.label}${cancelled.has(o.batch)?" (annulé)":""}`));
+    if(!cancelled.has(o.batch)){const b=el("button","link","Annuler");b.type="button";b.onclick=()=>{undo(o.batch,o.label);renderSettings()};li.append(b)}
+    return li;
+  });
+  $("#history").replaceChildren(...(items.length?items:[el("li","muted","Aucun mouvement récent.")]));
+}
+async function refresh(){syncState=(await sync()).state;render();if($("#settings").open)renderSettings()}
 
 function show(dish){
   current=dish; const r=$("#results"); r.replaceChildren();
@@ -61,8 +106,8 @@ function renderFound(l){
   return new Set(hits);
 }
 const shortName=w=>w.short?w.short.replace("/","/\u200b"):(/^vinovalie/i.test(w.name)&&w.cuvee?w.cuvee:w.name.replace(/^(Château|Domaine( de la| de| des)?) /i,"").replace(/ \(.*?\)/g,""));
-function openSheet(w,place){
-  const c=card(w);c.open=true;c.querySelector("summary").onclick=e=>e.preventDefault();
+function openSheet(w,place,slot){
+  const c=card(w,null,null,slot);c.open=true;c.querySelector("summary").onclick=e=>e.preventDefault();
   $("#sheetBody").replaceChildren(el("p","muted",place),c);$("#sheet").showModal();$("#sheet").scrollTop=0;
 }
 function renderRacks(){
@@ -80,7 +125,7 @@ function renderRacks(){
       const b=el("button","slot");b.type="button";b.style.background=FAMILIES[f][1];
       b.append(el("b",null,shortName(w)),el("small",null,w.year||""));
       if([0,4,5].includes(s.rank))b.append(el("i","dot "+(s.rank===0?"soon":"late")));
-      b.setAttribute("aria-label",`${where} : ${w.name} ${w.year}. ${s.label}`);b.onclick=()=>openSheet(w,where);if(hits&&hits.size)b.classList.add(hits.has(w)?"match":"dim");cells.push(b);
+      b.setAttribute("aria-label",`${where} : ${w.name} ${w.year}. ${s.label}`);b.onclick=()=>openSheet(w,where,`${casier}-${r}-${k}`);if(hits&&hits.size)b.classList.add(hits.has(w)?"match":"dim");cells.push(b);
     }
   }
   $("#grid").replaceChildren(...cells);
@@ -94,22 +139,31 @@ function renderRacks(){
   $("#unplaced").replaceChildren(...out);
 }
 
+let base=null;
+// Cave affichée = Excel + mouvements pas encore intégrés.
+function render(){
+  if(!base)return;
+  forget(base.integrated);
+  data={...base,wines:applyOps(base.wines,localOps())};
+  renderStatus();
+  const sel=$("#style"), keep=sel.value;
+  sel.replaceChildren(new Option("Tous les styles",""),...[...new Set(data.wines.map(w=>w.style))].sort().map(s=>new Option(s,s)));sel.value=keep;
+  renderCellar(); renderRacks(); if(current)show(data.dishes.find(d=>d.name===current.name));
+}
 async function load(){
   try{
     const res=await fetch("cellier.xlsx",{cache:"no-cache"}); if(!res.ok)throw new Error("Fichier de la cave introuvable.");
-    data=parseCellar(readXlsx(await res.arrayBuffer()));
-    $("#count").textContent=data.wines.reduce((n,w)=>n+w.qty,0)+" bouteilles"+(navigator.onLine?"":" · hors ligne");
+    base=parseCellar(readXlsx(await res.arrayBuffer()));
+    render();
     $("#chips").replaceChildren(...data.dishes.map(d=>{const b=el("button","chip",d.name);b.type="button";b.onclick=()=>{$("#q").value=d.name;show(d);scrollTo({top:0,behavior:"smooth"})};return b}));
-    const sel=$("#style"), keep=sel.value;
-    sel.replaceChildren(new Option("Tous les styles",""),...[...new Set(data.wines.map(w=>w.style))].sort().map(s=>new Option(s,s)));sel.value=keep;
-    renderCellar(); renderRacks(); if(current)show(data.dishes.find(d=>d.name===current.name));
+    await refresh();
   }catch(e){ $("#count").textContent="Cave illisible"; $("#results").replaceChildren(el("p","msg",e.message||"Erreur de lecture.")) }
 }
 
 $("#form").onsubmit=e=>{e.preventDefault();if(!data||!$("#q").value.trim())return;$("#q").blur();show(findDish(data.dishes,$("#q").value))};
 $("#occ").onclick=e=>{const v=e.target.dataset.v;if(v===undefined)return;occasion=v;[...$("#occ").children].forEach(b=>b.classList.toggle("on",b===e.target));if(current)show(current)};
 $("#filter").oninput=$("#style").onchange=()=>data&&renderCellar();
-document.querySelector("nav").onclick=e=>{const t=e.target.dataset.tab;if(!t)return;["search","racks","cellar"].forEach(i=>$("#"+i).hidden=i!==t);document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b===e.target));scrollTo(0,0)};
+document.querySelector("nav").onclick=e=>{const t=e.target.dataset.tab;if(!t)return;["search","racks","add","cellar"].forEach(i=>$("#"+i).hidden=i!==t);document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b===e.target));scrollTo(0,0)};
 $("#find").oninput=()=>{
   if(!data)return; const l=layout(data.wines), found=[...l.slots].filter(([,w])=>matches(w,$("#find").value)).map(([k])=>+k.split("-")[0]);
   if(found.length&&!found.includes(casier))casier=Math.min(...found);
@@ -117,6 +171,11 @@ $("#find").oninput=()=>{
 };
 $("#close").onclick=()=>$("#sheet").close();
 $("#sheet").onclick=e=>{if(e.target===e.currentTarget)e.target.close()};
+$("#gear").onclick=()=>{renderSettings();$("#settings").showModal()};
+$("#closeSettings").onclick=()=>$("#settings").close();
+$("#saveToken").onclick=async()=>{const v=$("#token").value.trim();if(!v)return;const kept=store.set("cellier-token",v);$("#token").value="";$("#syncText").textContent="Vérification…";await refresh();renderSettings();if(!kept)$("#syncText").textContent+=" Ce navigateur ne conservera pas le jeton."};
+$("#forgetToken").onclick=()=>{store.del("cellier-token");syncState="local";renderStatus();renderSettings()};
+addEventListener("online",refresh);
 // Recharge la cave au retour dans l'application.
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)load()});
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js");
