@@ -32,7 +32,7 @@ let restock=null;
 function resetForm(){
   FIELDS.forEach(n=>field(n).value=n==="qty"?"1":"");restock=null;resetSearch("f_");$("#plan").replaceChildren();$("#same").replaceChildren();
 }
-function fill(v){for(const n of FIELDS)if(v[n]!==undefined&&v[n]!==null&&v[n]!==""){const e=field(n);if(e.tagName==="SELECT"&&![...e.options].some(o=>o.value===String(v[n])))e.add(new Option(v[n],v[n]));e.value=v[n]}markEmpty()}
+function fill(v){for(const n of FIELDS)if(v[n]!==undefined&&v[n]!==null&&v[n]!==""){const e=field(n);if(e.tagName==="SELECT"&&![...e.options].some(o=>o.value===String(v[n])))e.add(new Option(v[n],v[n]));e.value=n==="name"?tidyName(v[n]):v[n]}markEmpty()}
 function markEmpty(){$("#addFields .finder").hidden=!!restock;FIELDS.forEach(n=>field(n).classList.toggle("todo",!field(n).value&&["name","appellation","region","color","year","style"].includes(n)))}
 // Bouteilles de la cave qui ressemblent à ce qui a été lu.
 function suggestSame(text){

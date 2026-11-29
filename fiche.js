@@ -28,6 +28,13 @@ function pairingsFor(style){
   const first=data.dishes.filter(d=>d.styles[0]===style), second=data.dishes.filter(d=>d.styles[1]===style);
   return [...first,...second].slice(0,4).map(d=>d.name).join(" ; ");
 }
+// « CHÂTEAU HAUT VEYRAC » → « Château Haut Veyrac ». Un nom déjà écrit avec majuscules et minuscules n'est pas touché.
+function tidyName(text){
+  const t=String(text);
+  if(t!==t.toLocaleUpperCase("fr")&&t!==t.toLocaleLowerCase("fr"))return t;
+  return t.toLocaleLowerCase("fr").replace(/(^|[\s\-'’(\/.&])(\p{L})/gu,(m,a,b)=>a+b.toLocaleUpperCase("fr"))
+    .replace(/(?<![\p{L}'’])(Ii|Iii|Iv|Vi|Vii|Viii|Ix|Xi|Xii|Xiii|Xiv|Xv|Xvi)(?!\p{L})/gu,r=>r.toUpperCase()); // chiffres romains
+}
 // Champs remplis par la recherche : surbrillance jusqu'à ce qu'on les modifie.
 function propose(prefix,name,value,source){
   const e=$("#"+prefix+name), v=e.value.trim();
@@ -109,6 +116,7 @@ function buildFields(container,prefix){
       const f=el("div","finder"), b=el("button","second","🔎 Rechercher et compléter"), found=el("div");b.type="button";b.onclick=()=>complete(prefix);found.id=prefix+"found";found.setAttribute("aria-live","polite");f.append(b,found);container.append(f);
     }
   }
+  const name=container.querySelector("#"+prefix+"name");name.addEventListener("change",()=>{name.value=tidyName(name.value)});
   for(const t of ["input","change"])container.addEventListener(t,e=>{if(e.isTrusted){const l=e.target.closest("label.proposed");if(l)unmark(l)}});
 }
 
@@ -135,7 +143,7 @@ function readValues(prefix){
   for(const [n,label,type] of FIELD_LIST){
     const s=$("#"+prefix+n).value.trim();
     if(["price","rating","from","to","qty"].includes(n)){const x=s===""?null:+s.replace(",",".");if(x!==null&&!(Number.isFinite(x)&&x>=0))problem=`« ${label} » doit être un nombre.`;out[n]=x}
-    else out[n]=s;
+    else out[n]=n==="name"?tidyName(s):s;
   }
   if(!problem&&(out.from===null)!==(out.to===null))problem="Pour la garde, remplis les deux années (ou aucune).";
   else if(!problem&&out.from>out.to)problem="La garde doit commencer avant de finir.";
